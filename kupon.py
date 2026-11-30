@@ -26,6 +26,8 @@ from collections import Counter
 from itertools import combinations
 from math import prod
 
+from regions import allowed, fs_allowed
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "data")
 OUT = os.path.join(BASE, "docs", "data", "kuponlar.json")
@@ -162,6 +164,8 @@ def build_calib(matches, odds_db, until=None):
     for eid, m in matches.items():
         if until is not None and m["ts"] >= until:
             continue
+        if m.get("path") and not fs_allowed(m["path"]):
+            continue
         o = odds_db.get(eid)
         if not o:
             continue
@@ -187,8 +191,8 @@ def candidates(events, table, t0, t1, lo, hi, min_n, keys=None):
     for e in events:
         if not (t0 <= e["ts"] < t1):
             continue
-        for k, p0 in fair(e["odds"]).items():
-            if (k not in keys) if keys is not None else (k in IYKG):
+        for k, p0 in (e.get("pf") or fair(e["odds"])).items():
+            if k not in e["odds"] or ((k not in keys) if keys is not None else (k in IYKG)):
                 continue
             odd = e["odds"][k][0] if isinstance(e["odds"][k], list) else e["odds"][k]
             if not (lo <= odd <= hi):
@@ -198,7 +202,7 @@ def candidates(events, table, t0, t1, lo, hi, min_n, keys=None):
                 continue
             out.append({"id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"],
                         "k": k, "pick": label(k), "odd": odd, "p": round(p, 4), "p0": round(p0, 4),
-                        "bk": "Bet365/WH" if k in e.get("ext", ()) else "iddaa"})
+                        "bk": "Bet365/WH" if k in e.get("ext", ()) else "iddaa", "mix": e.get("mix", {}).get(k, "iddaa")})
     return out
 
 
@@ -304,9 +308,21 @@ def match(events, others):
     return out
 
 
+def mixed_fair(sources):
+    """Karma analiz: aynı maçın iddaa, Bet365 ve William Hill oranlarından ayrı ayrı marjı arındırılmış
+    olasılıkların ortalaması. sources: [(ad, oranlar)]. Dönüş: ({k: p}, {k: "iddaa+Bet365+William Hill"})."""
+    acc = {}
+    for name, odds in sources:
+        for k, p in fair(odds).items():
+            acc.setdefault(k, []).append((name, p))
+    return ({k: sum(p for _, p in v) / len(v) for k, v in acc.items()},
+            {k: "+".join(n for n, _ in v) for k, v in acc.items()})
+
+
 def with_ext(events, ext_events):
     """iddaa maçlarına aynı maçın Bet365 / William Hill oranlarını ekler.
-    iddaa'daki oran her zaman önceliklidir; sadece iddaa'da olmayan marketler eklenir."""
+    Kupon oranı her zaman iddaa'nındır; sadece iddaa'da olmayan marketler Bet365 / WH oranıyla eklenir.
+    Maç Bet365 / William Hill'de de varsa olasılık (pf) üç bahisçinin karma ortalamasıdır, kaynaklar `mix`te."""
     by_iid = {x["iid"]: x for x in ext_events if x.get("iid")}
     out = []
     for e in events:
@@ -314,7 +330,9 @@ def with_ext(events, ext_events):
         if x:
             ext = {k: v for k, v in x["odds"].items() if k not in e["odds"]}
             ref = {k: v for k, v in x["odds"].items() if k.startswith("ics")}
-            e = dict(e, odds={**e["odds"], **ext}, ext=sorted(ext), ref=ref)
+            books = list((x.get("books") or {"Bet365/WH": x["odds"]}).items())
+            pf, mix = mixed_fair([("iddaa", e["odds"])] + books)
+            e = dict(e, odds={**e["odds"], **ext}, ext=sorted(ext), ref=ref, pf=pf, mix=mix)
         out.append(e)
     return out
 
@@ -335,7 +353,7 @@ def ht_score_legs(events, now, t1):
         opts = {k: v for k, v in opts.items() if k not in e.get("ext", ())}
         if not opts:
             continue
-        r = S.predict(e["odds"])
+        r = S.predict(e["odds"], fp=e.get("pf"))
         if not r:
             continue
         ht, best = r[0]["ht"], None
@@ -348,7 +366,8 @@ def ht_score_legs(events, now, t1):
             ref = e.get("ref", {}).get(k)
             ref = ref[0] if isinstance(ref, list) else ref
             leg = {"id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"], "k": k,
-                   "pick": label(k), "odd": odd, "p": round(q, 4), "p0": round(1 / odd, 4), "bk": "iddaa"}
+                   "pick": label(k), "odd": odd, "p": round(q, 4), "p0": round(1 / odd, 4), "bk": "iddaa",
+                   "mix": e.get("mix", {}).get("1", "iddaa")}
             if ref:
                 leg["ref"] = ref
             legs.append(leg)
@@ -390,7 +409,7 @@ def score_legs(events, now, t1):
     for e in events:
         if not (now + MIN_LEAD <= e["ts"] < t1) or not e.get("hs"):
             continue
-        r = S.predict(e["odds"])
+        r = S.predict(e["odds"], fp=e.get("pf"))
         if not r:
             continue
         ht, sh = r[0]["ht"], r[0]["sh"]
@@ -454,7 +473,7 @@ def skor3_coupons(events, now, t1=None, used=(), cnt=None):
     for e in events:
         if not (now + MIN_LEAD <= e["ts"] < t1) or e["id"] in used:
             continue
-        r = S.predict(e["odds"])
+        r = S.predict(e["odds"], fp=e.get("pf"))
         if not r:
             continue
         b = S.best_score(r[0])
@@ -601,7 +620,7 @@ def bulletin(events, table, now):
     for e in sorted(events, key=lambda x: x["ts"]):
         if not (now < e["ts"] < now + 36 * 3600):
             continue
-        fp = fair(e["odds"])
+        fp = e.get("pf") or fair(e["odds"])
         o = []
         for g in groups():
             for k in g:
@@ -612,7 +631,8 @@ def bulletin(events, table, now):
                 if not odd:
                     continue
                 p = estimate(table, k, fp[k])[0] if k in fp else None
-                o.append([label(k), odd, round(p, 3) if p else None, 1 if k in e.get("ext", ()) else 0])
+                o.append([label(k), odd, round(p, 3) if p else None, 1 if k in e.get("ext", ()) else 0,
+                          e.get("mix", {}).get(k, "iddaa")])
         out.append({"id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"], "o": o})
     return {"updated": now, "matches": out}
 
@@ -713,10 +733,13 @@ def main():
 
     table = build_calib(load("fs_matches.json"), load("fs_odds.json"))
     # sadece iddaa maçları; iddaa'da olmayan marketler (çoğunlukla İY/MS) aynı maçın Bet365 / William Hill oranından
-    events = with_ext([e for e in iddaa.values() if "fh" not in e and e.get("odds")],
+    # sadece Avrupa / Amerika / Avustralya liglerinin iddaa maçları (Asya ve Afrika yok)
+    events = with_ext([e for e in iddaa.values() if "fh" not in e and e.get("odds") and allowed(e["lg"])],
                       [e for e in load("fs_upcoming.json").values() if e.get("odds")])
     # eski türlerin bekleyen kuponları kaldırılır
     coupons = [c for c in coupons if c["kind"] in KINDS or c["status"] != "bekliyor"]
+    # Asya / Afrika maçı içeren bekleyen kuponlar iptal
+    coupons = [c for c in coupons if c["status"] != "bekliyor" or all(allowed(l["lg"]) for l in c["legs"])]
     made = []
     t = datetime.fromtimestamp(now, TR)
     slot = f"{t.date().isoformat()}-{t.hour // SLOT_HOURS}"

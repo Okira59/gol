@@ -378,6 +378,7 @@ function skor3Card(c) {
   }
   return h + "</table></div></div>";
 }
+const mixNote = (m) => (m && m.includes("+") ? ` <span class="note" title="Olasılık bu bahisçilerin oranlarının karma ortalaması">(karma: ${esc(m.split("+").join(" + "))})</span>` : "");
 const isHigh = (k) => k === "yuksek" || k === "iyms_y" || k === "skor";
 function couponCard(c, top) {
   if (c.kind === "skor") return skorCard(c);
@@ -392,7 +393,7 @@ function couponCard(c, top) {
     <div class="scroll"><table><tr><th>Saat</th><th class="l">Lig</th><th class="l">Maç</th><th class="l">Tahmin</th><th>Oran</th><th>Olasılık</th><th>Oranın ima ettiği</th><th>Skor (İY / MS)</th></tr>`;
   for (const l of c.legs) {
     const r = l.r === true ? `<span class="pos">✓</span>` : l.r === false ? `<span class="neg">✗</span>` : "";
-    h += `<tr><td>${fmtT(l.ts)}</td><td class="l">${esc(l.lg)}</td><td class="l">${esc(l.h)} - ${esc(l.a)}</td><td class="l"><b>${esc(l.pick)}</b>${l.bk && l.bk !== "iddaa" ? ` <span class="note">(${esc(l.bk)})</span>` : ""}${l.ref ? ` <span class="note">(Bet365/WH kıyas: ${l.ref.toFixed(2)})</span>` : ""}</td>
+    h += `<tr><td>${fmtT(l.ts)}</td><td class="l">${esc(l.lg)}</td><td class="l">${esc(l.h)} - ${esc(l.a)}</td><td class="l"><b>${esc(l.pick)}</b>${l.bk && l.bk !== "iddaa" ? ` <span class="note">(${esc(l.bk)})</span>` : ""}${l.ref ? ` <span class="note">(Bet365/WH kıyas: ${l.ref.toFixed(2)})</span>` : ""}${mixNote(l.mix)}</td>
       <td>${l.odd.toFixed(2)}</td><td>%${f1(l.p * 100)}</td><td>%${f1(l.p0 * 100)}</td><td>${l.score ? esc(l.score) + " " + r : "-"}</td></tr>`;
   }
   return h + "</table></div></div>";
@@ -408,7 +409,9 @@ function renderKupon() {
   $("#tab-surpriz").innerHTML = surprizPanel();
   let h = `<p class="note">Sistem <b>her 8 saatte bir</b> (00, 08, 16 dilimleri) güncel bülteni tarar ve <b>günün kalan iddaa maçlarından</b> kupon hazırlar: İY/MS, İY 1.5 / 2.5 Üst, 3.5 / 4.5 / 5.5 Üst, Maç sonucu (MS), İY Karşılıklı Gol Var ve yüksek oranlıdan en fazla 2'şer adet (2-5 maçlık) ve ayrıca her türden <b>4'lü, 5'li ve 6'lı birer kupon</b>, sadece <b>4.5 / 5.5 Üst</b> seçimlerinden 4'lü ve 5'li, sadece iddaa'da oranı olan <b>İY/MS 1/X, 2/X, 1/2, 2/1</b> seçimlerinden olasılığı en yüksek maçlarla 4'lü ve 5'li ayrı kuponlar (bu seçimler %36'ya ulaşmadığı için o kuraldan muaftır),
     <b>Tutma olasılığı %36'nın altındaki</b> <b>ve oranı 1.70'in altındaki hiçbir seçim kupona alınmaz</b>; bu yüzden bazı dilimlerde bazı türlerden kupon çıkmayabilir. Kuponlarda toplam oranı <b>5.50'nin altında kupon yoktur</b> (yüksek oranlıda en az 10). Bu şartı sağlayan kombinasyonlar arasından tutma olasılığı en yüksek olan seçilir.
+    <b>Sadece Avrupa, Amerika (Kuzey / Orta / Güney) ve Avustralya / Yeni Zelanda liglerinin iddaa maçları</b> kullanılır; Asya ve Afrika ligleri dahil edilmez.
     Oranlar iddaa'dan; iddaa'da olmayan market (çoğunlukla İY/MS) için aynı maçın Bet365 / William Hill oranı kullanılır (tabloda belirtilir).
+    <b>Karma analiz:</b> maç Bet365 ve William Hill'de de varsa tutma olasılığı iddaa, Bet365 ve William Hill oranlarının ayrı ayrı marjı arındırılmış olasılıklarının ortalamasıdır (tabloda "karma" yazar); kupon oranı yine iddaa oranıdır.
     <b>Bir maç (aynı takımlar) bekleyen kuponların en fazla 2'sinde yer alır ve iki kupon en fazla 1 ortak maç paylaşır</b> (her kupon farklı bir kombinasyon). İY skoru ve MS skoru kuponları <b>Skor Kuponları (İY / MS)</b> sekmesindedir.
     Olasılık: oranın ima ettiği olasılık, son 3 ayda aynı oran seviyesindeki maçların gerçek sonuçlarına göre düzeltilir. Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
   const sum = (kind) => { const w = done.filter((c) => c.kind === kind);
@@ -548,7 +551,7 @@ function araScan(keep) {
   const rows = [];
   for (const m of BULTEN.matches) {
     if (m.ts < now || m.ts > lim) continue;
-    for (const [lab, o, p, ext] of m.o) if (keep(o, p) && (!mk || mk.test(lab))) rows.push({ m, lab, o, p, ext });
+    for (const [lab, o, p, ext, mix] of m.o) if (keep(o, p) && (!mk || mk.test(lab))) rows.push({ m, lab, o, p, ext, mix });
   }
   return rows;
 }
@@ -559,7 +562,7 @@ function araTable(rows, imp) {
     for (const r of rows) {
       const sp = r.lab.lastIndexOf(" ");
       const sel = imp ? `<td class="l">${esc(r.lab.slice(0, sp))}</td><td class="l"><b>${esc(r.lab.slice(sp + 1))}</b></td>`
-        : `<td class="l"><b>${esc(r.lab)}</b>${r.ext ? ` <span class="note">(Bet365/WH)</span>` : ""}</td>`;
+        : `<td class="l"><b>${esc(r.lab)}</b>${r.ext ? ` <span class="note">(Bet365/WH)</span>` : ""}${mixNote(r.mix)}</td>`;
       h += `<tr><td>${fmtT(r.m.ts)}</td><td class="l">${esc(r.m.lg)}</td><td class="l">${esc(r.m.h)} - ${esc(r.m.a)}</td>${sel}<td>${r.o.toFixed(2)}</td><td>${r.p ? `%${f1(r.p * 100)}` : "-"}</td>${imp ? `<td>%${f1(100 / r.o)}</td><td>${r.ext ? "Bet365/WH" : "iddaa"}</td>` : ""}</tr>`;
     }
     h += `</table></div>`;

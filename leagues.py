@@ -1,3 +1,4 @@
+# Sadece Avrupa, Amerika ve Avustralya ligleri (Asya / Afrika yok)
 # Flashscore lig yolları (https://www.flashscore.com/football/<yol>/results/)
 LEAGUES = [
     "england/premier-league", "england/championship", "england/league-one", "england/league-two",
@@ -17,7 +18,6 @@ LEAGUES = [
     "slovenia/prva-liga", "bulgaria/efbet-league", "cyprus/cyprus-league",
     "israel/ligat-ha-al", "ireland/premier-division",
     "brazil/serie-a", "brazil/serie-b", "argentina/liga-profesional",
-    "usa/mls", "mexico/liga-mx", "japan/j1-league", "south-korea/k-league-1",
-    "china/super-league", "australia/a-league", "saudi-arabia/saudi-professional-league",
+    "usa/mls", "mexico/liga-mx", "australia/a-league",
     "europe/champions-league", "europe/europa-league", "europe/conference-league",
 ]

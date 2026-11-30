@@ -1,7 +1,7 @@
 """Flashscore üzerinden önümüzdeki 36 saatte oynanacak maçların Bet365 / William Hill oranlarını çeker.
 
-Bu maçlar kuponlarda doğrudan kullanılmaz; sadece aynı iddaa maçında olmayan marketleri (İY/MS, kesin skor)
-tamamlamak için eşleştirilir.
+Bu maçlar kuponlarda doğrudan kullanılmaz; aynı iddaa maçıyla eşleştirilir: iddaa'da olmayan marketleri (İY/MS,
+kesin skor) tamamlar ve iddaa + Bet365 + William Hill karma olasılığı için ayrı ayrı bahisçi oranları ("books") saklanır.
 Çıktı: data/fs_upcoming.json (her çalıştırmada yeniden yazılır)
 """
 import json
@@ -38,15 +38,17 @@ def day_feed(day):
 
 def main():
     from kupon import load, match
-    iddaa = [e for e in load("iddaa.json").values() if "fh" not in e and time.time() < e["ts"] < time.time() + HORIZON]
+    from regions import allowed
+    iddaa = [e for e in load("iddaa.json").values()
+             if "fh" not in e and time.time() < e["ts"] < time.time() + HORIZON and allowed(e["lg"])]
     fs = [e for d in (0, 1) for e in day_feed(d)]
     pairs = match(iddaa, fs)
     db = {}
     with ThreadPoolExecutor(8) as ex:
-        for (ie, e), (eid, o) in zip(pairs, ex.map(F.fetch_odds, [e for _, e in pairs])):
+        for (ie, e), (eid, o, bk) in zip(pairs, ex.map(lambda m: F.fetch_odds(m, True), [e for _, e in pairs])):
             if o:
                 db[eid] = {"id": eid, "iid": ie["id"], "ts": e["ts"], "lg": ie["lg"], "h": e["h"], "a": e["a"],
-                           "src": "fs", "odds": o}
+                           "src": "fs", "odds": o, "books": bk or {}}
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("{\n" + ",\n".join(json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":"))
                                      for k, v in sorted(db.items())) + "\n}\n")

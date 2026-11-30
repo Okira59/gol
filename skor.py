@@ -54,8 +54,8 @@ def fit(fp, keys, mapping=None):
     return float(GRID[i]), float(GRID[j])
 
 
-def lambdas(odds):
-    fp = fair(odds)
+def lambdas(odds, fp=None):
+    fp = fp or fair(odds)
     ft = fit(fp, FT_KEYS)
     if not ft:
         return None
@@ -92,8 +92,9 @@ def cs_dist(odds, pre=""):
     return m / m.sum() if n >= 8 else None
 
 
-def predict(odds, w=None):
-    lam = lambdas(odds)
+def predict(odds, w=None, fp=None):
+    """fp: hazır marjsız olasılıklar (iddaa + Bet365 + William Hill karma); yoksa odds'tan hesaplanır."""
+    lam = lambdas(odds, fp)
     if not lam:
         return None
     w = CS_W if w is None else w
@@ -123,7 +124,8 @@ def summary(m):
 def upcoming():
     """Yaklaşan iddaa maçları; iddaa'da olmayan marketler aynı maçın Bet365 / William Hill oranlarından."""
     from kupon import with_ext
-    ev = [e for e in load("iddaa.json").values() if "fh" not in e and e.get("odds")]
+    from regions import allowed
+    ev = [e for e in load("iddaa.json").values() if "fh" not in e and e.get("odds") and allowed(e["lg"])]
     ext = [e for e in load("fs_upcoming.json").values() if e.get("odds")]
     return {e["id"]: dict(e, src="iddaa") for e in with_ext(ev, ext)}
 
@@ -144,7 +146,7 @@ def main():
     for e in events.values():
         if not (now < e["ts"] < now + 36 * 3600):
             continue
-        r = predict(e["odds"])
+        r = predict(e["odds"], fp=e.get("pf"))
         if not r:
             continue
         p, lam = r

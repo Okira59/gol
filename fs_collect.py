@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 from leagues import LEAGUES
+from regions import fs_allowed
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
 FEED = "https://www.flashscore.com/x/feed/"
@@ -135,14 +136,14 @@ def fnum(v):
         return None
 
 
-def parse_odds(js, ja, jb):
+def parse_odds(js, ja, jb, books=BOOKS):
     try:
         blocks = js["data"]["findOddsByEventId"]["odds"]
     except (KeyError, TypeError):
         return {}
     seen = set()
     out = {}
-    for b in sorted((b for b in blocks if b.get("bookmakerId") in BOOKS), key=lambda b: BOOKS.index(b["bookmakerId"])):
+    for b in sorted((b for b in blocks if b.get("bookmakerId") in books), key=lambda b: books.index(b["bookmakerId"])):
         key = (b["bettingType"], b["bettingScope"])
         if key in seen:
             continue
@@ -178,15 +179,21 @@ def parse_odds(js, ja, jb):
     return out
 
 
-def fetch_odds(m):
+def fetch_odds(m, per_book=False):
+    """Bet365 + William Hill birleşik oranlar; per_book=True ise ayrıca {"Bet365": {...}, "William Hill": {...}}."""
     r = get(ODDS_URL, UA, {"_hash": "oce", "eventId": m["id"], "projectId": 2,
                            "geoIpCode": "GB", "geoIpSubdivisionCode": "GB34"})
     if not r:
-        return m["id"], None
+        return (m["id"], None, None) if per_book else (m["id"], None)
     try:
-        return m["id"], parse_odds(r.json(), m.get("ja"), m.get("jb"))
+        js = r.json()
     except ValueError:
-        return m["id"], None
+        return (m["id"], None, None) if per_book else (m["id"], None)
+    o = parse_odds(js, m.get("ja"), m.get("jb"))
+    if not per_book:
+        return m["id"], o
+    bk = {n: parse_odds(js, m.get("ja"), m.get("jb"), [b]) for n, b in (("Bet365", 16), ("William Hill", 15))}
+    return m["id"], o, {n: v for n, v in bk.items() if v}
 
 
 def main():
@@ -199,7 +206,7 @@ def main():
     cutoff = int(time.time()) - args.days * 86400
 
     keep = int(time.time()) - max(args.days, 100) * 86400
-    matches = {k: m for k, m in load(MATCHES_FILE).items() if m["ts"] >= keep}
+    matches = {k: m for k, m in load(MATCHES_FILE).items() if m["ts"] >= keep and fs_allowed(m.get("path"))}
     print(f"Ligler taranıyor ({len(args.leagues)})...")
     with ThreadPoolExecutor(4) as ex:
         for evs in ex.map(lambda p: collect_league(p, cutoff), args.leagues):

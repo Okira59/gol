@@ -14,6 +14,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from regions import allowed
+
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
 SB = "https://sportsbookv2.iddaa.com/sportsbook"
 ST = "https://statisticsv2.iddaa.com"
@@ -88,7 +90,8 @@ def snapshot(db):
     comps = get_json(f"{SB}/competitions") or {}
     cname = {c["i"]: c["n"] for c in comps.get("data") or []}
     now = time.time()
-    events = [e for e in js["data"]["events"] if not e.get("il") and 0 < e.get("d", 0) - now < HORIZON]
+    events = [e for e in js["data"]["events"] if not e.get("il") and 0 < e.get("d", 0) - now < HORIZON
+              and allowed(cname.get(e.get("ci"), ""))]
 
     def detail(e):
         d = get_json(f"{SB}/event/{e['i']}")
@@ -100,10 +103,11 @@ def snapshot(db):
     with ThreadPoolExecutor(6) as ex:
         for e, markets in ex.map(detail, events):
             odds = market_odds(markets)
-            if not odds:
+            lg = cname.get(e.get("ci"), str(e.get("ci")))
+            if not odds or not allowed(lg):
                 continue
             rec = db.setdefault(str(e["i"]), {
-                "id": str(e["i"]), "ts": e["d"], "lg": cname.get(e.get("ci"), str(e.get("ci"))),
+                "id": str(e["i"]), "ts": e["d"], "lg": lg,
                 "h": e.get("hn", ""), "a": e.get("an", ""), "odds": {},
             })
             rec["ts"] = e["d"]
@@ -153,7 +157,7 @@ def main():
         if "fh" in v:
             v.pop("hs", None)
     cutoff = time.time() - 120 * 86400
-    db = {k: v for k, v in db.items() if v["ts"] >= cutoff and ("fh" in v or v["ts"] > time.time() - 5 * 86400)}
+    db = {k: v for k, v in db.items() if v["ts"] >= cutoff and allowed(v["lg"]) and ("fh" in v or v["ts"] > time.time() - 5 * 86400)}
     tmp = FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("{\n" + ",\n".join(json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":"))
