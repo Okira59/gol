@@ -13,6 +13,7 @@ Son 3 ayın maçlarını toplayıp gol/oran istatistikleri çıkarır, yaklaşan
 | `build.py` | `data/*.json` dosyalarından panelin okuduğu sade `matches.json` dosyasını üretir |
 | `kupon.py` | Marjı temizlenmiş oran + geçmiş düzeltmesiyle olasılık hesaplayıp 2-4 maçlık kuponlar (Üst/Alt, İY/MS) üretir ve sonuçlandırır → `kuponlar.json`, `bulten.json` |
 | `skor.py` | Oranlardan Poisson modeliyle İY / MS skor olasılıklarını hesaplar → `skorlar.json` |
+| `sportoto.py` | Haftalık Spor Toto 15 maçını ve oranlarını toplar → `sportoto.json` |
 | `docs/` | Panel (index.html, app.js) ve `docs/data/` çıktıları |
 
 ## Kurulum

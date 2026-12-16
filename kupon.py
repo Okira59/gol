@@ -51,6 +51,8 @@ OWN_SIZES = {"ust45": UST45_SIZES, "iyms_s": SURPRISE_SIZES, "iyskor": HT_SCORE_
 MIN_ODD = 5.50
 HIGH_TOTAL = 10.0
 MIN_LEGS, MAX_LEGS, POOL = 2, 5, 14
+DAILY2_MIN_ODD, DAILY2_MAX_ODD = 2.50, 7.00  # Günlük 2 kupon: max 3 maçlık, 2.50-7.00 oran, sadece iddaa
+DAILY2_SIZES, DAILY2_COUNT = (2, 3), 2
 SCORE_SIZES = [4, 5, 6]
 DAILY_SET = [
     ("iyms", ["hf" + a + b for a in "102" for b in "102"], (1.30, 4.00), MIN_ODD),
@@ -63,7 +65,7 @@ DAILY_SET = [
     ("iyskor", None, (1.01, 50.0), MIN_ODD),
     ("yuksek", None, (2.40, 6.00), HIGH_TOTAL),
 ]
-KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3"}
+KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3", "gunluk2"}
 SCORE_KINDS = ("iyskor", "skor", "skor3")
 BY_P = {"iykg", "iyskor", "iyms_s"}  # bu türlerde kupon maçları tutma olasılığına göre (yukarıdan aşağı) sıralanır
 IYKG = ("ikgv", "ikgy")
@@ -398,6 +400,52 @@ def daily_set(events, table, now, t1=None, used=None, cnt=None):
         out += best_coupons(c, kind, now, min_odd, used=u, cnt=cnt)
         for n in BIG_SIZES:
             out += best_coupons(c, kind, now, min_odd, count=1, used=u, sizes=[n], tag=f"b{n}-", cnt=cnt)
+    return out
+
+
+def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
+    """Her gün en fazla 2 adet, max 3 maçlık (2 veya 3 maç), toplam oranı 2.50-7.00 arasında,
+    yalnızca iddaa oranlarından oluşan en yüksek tutma olasılıklı kuponlar (kendi aralarında maç çakışmaz)."""
+    t1 = t1 or day_end(now)
+    cands = [x for x in candidates(events, table, now + MIN_LEAD, t1, 1.15, 5.00, min_n=40)
+             if x["bk"] == "iddaa" and x["p"] >= MIN_LEG_P]
+    by_m = {}
+    for x in cands:
+        by_m.setdefault(x["id"], []).append(x)
+    pool = []
+    for xs in by_m.values():
+        mo = 0
+        for x in sorted(xs, key=lambda c: (-c["p"], -c["odd"])):
+            if x["odd"] > mo:
+                pool.append(x)
+                mo = x["odd"]
+    pool.sort(key=lambda c: -c["p"])
+    out, used = [], set(used)
+    for _ in range(count):
+        avail = [x for x in pool if x["id"] not in used]
+        cur = ([x for x in avail if x["odd"] < 1.50][:18]
+               + [x for x in avail if 1.50 <= x["odd"] < 2.00][:18]
+               + [x for x in avail if x["odd"] >= 2.00][:14])
+        best = None
+        for n in DAILY2_SIZES:
+            if n > len(cur):
+                continue
+            for legs in combinations(cur, n):
+                if len({l["id"] for l in legs}) < n:
+                    continue
+                odd = prod(l["odd"] for l in legs)
+                if not (DAILY2_MIN_ODD <= odd <= DAILY2_MAX_ODD):
+                    continue
+                p = prod(l["p"] for l in legs)
+                if best is None or p > best[0]:
+                    best = (p, odd, legs)
+        if not best:
+            break
+        p, odd, legs = best
+        used |= {l["id"] for l in legs}
+        out.append({"cid": f"gunluk2-{now}-{len(out)}", "kind": "gunluk2", "created": now,
+                    "legs": sorted(legs, key=lambda l: l["ts"]), "odd": round(odd, 2),
+                    "p": float(f"{p:.3g}"), "status": "bekliyor"})
     return out
 
 
@@ -746,13 +794,21 @@ def main():
     if force or state.get("last_slot") != slot:
         used, cnt = {}, Limits()
         for c in coupons:
-            if c["status"] == "bekliyor":
+            if c["status"] == "bekliyor" and c["kind"] != "gunluk2":
                 used.setdefault(c["kind"], set()).update(l["id"] for l in c["legs"])
                 cnt.add(l["id"] for l in c["legs"])
         made = daily_set(events, table, now, used=used, cnt=cnt)
         made += score_coupons(events, now, used=used.get("skor", set()), cnt=cnt)
         made += skor3_coupons(events, now, used=used.get("skor3", set()), cnt=cnt)
         state["last_slot"] = slot
+    today_str = t.date().isoformat()
+    g2_info = state.get("gunluk2_day") or {}
+    done_today = 0 if (force or g2_info.get("day") != today_str) else g2_info.get("n", 0)
+    if done_today < DAILY2_COUNT:
+        used_g2 = {l["id"] for c in coupons if c["kind"] == "gunluk2" and c["status"] == "bekliyor" for l in c["legs"]}
+        made_g2 = daily2_coupons(events, table, now, count=DAILY2_COUNT - done_today, used=used_g2)
+        made += made_g2
+        state["gunluk2_day"] = {"day": today_str, "n": done_today + len(made_g2)}
     state["iyms_top"] = iyms_top(events, table, now)
     state["iykg_top"] = iykg_top(events, table, now)
     iykg_track(state, state["iykg_top"], results, now)

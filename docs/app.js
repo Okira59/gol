@@ -1,7 +1,7 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 let ALL = [], VIEW = [];
-const state = { ustLine: "2.5", iyLine: "1.5", iymsT: "12", ustGroup: "line", iyGroup: "line", iymsGroup: "1", listN: 200, skorId: null, skorBand: "all" };
+const state = { ustLine: "2.5", iyLine: "1.5", iymsT: "12", ustGroup: "line", iyGroup: "line", iymsGroup: "1", listN: 200, skorId: null, skorBand: "all", stNo: null, stSrc: "auto", stTol: "0.10", stMode: "1x2", stManual: null };
 
 const EDGES = {
   fav: [1, 1.25, 1.4, 1.55, 1.7, 1.9, 2.2, 2.6, 99],
@@ -311,7 +311,7 @@ function renderSkor() {
 // ---------- kuponlar ----------
 let KUPON = null;
 const fmtT = (ts) => new Date(ts * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const KIND = { iyms: "İY/MS", skor: "İY + 2. yarı skoru", iyust: "İY 1.5 / 2.5 Üst", ust: "3.5 / 4.5 / 5.5 Üst", ust45: "4.5 / 5.5 Üst", iyms_s: "İY/MS sürpriz (1/X, 2/X, 1/2, 2/1)", ms: "Maç sonucu (MS)", iykg: "İY KG Var", iyskor: "İY skoru", skor3: "İY / 2. yarı / MS skoru", yuksek: "Yüksek oran",
+const KIND = { iyms: "İY/MS", skor: "İY + 2. yarı skoru", iyust: "İY 1.5 / 2.5 Üst", ust: "3.5 / 4.5 / 5.5 Üst", ust45: "4.5 / 5.5 Üst", iyms_s: "İY/MS sürpriz (1/X, 2/X, 1/2, 2/1)", ms: "Maç sonucu (MS)", iykg: "İY KG Var", iyskor: "İY skoru", skor3: "İY / 2. yarı / MS skoru", yuksek: "Yüksek oran", gunluk2: "Günlük kupon (2.5-7)",
   kisa: "4 saatlik (eski)", gunluk: "Günlük 5-6 maçlık (eski)", iyms_y: "İY/MS yüksek oran (eski)" };
 const SCORE_KINDS = ["iyskor", "skor", "skor3"]; // İY skoru ve MS skoru kuponları ayrı sekmede ("Skor Kuponları")
 const ORDER = ["iyms", "iyust", "ust", "ust45", "iyms_s", "ms", "iykg", "yuksek"];
@@ -401,8 +401,9 @@ function couponCard(c, top) {
 function renderKupon() {
   const el = $("#tab-kupon");
   renderSkorKupon();
+  renderGunlukKupon();
   if (!KUPON) { el.innerHTML = `<p class="note">Kupon verisi yükleniyor...</p>`; return; }
-  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c));
+  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c) && c.kind !== "gunluk2");
   const now = Date.now() / 1000;
   const active = all.filter((c) => c.status === "bekliyor" && Math.max(...c.legs.map((l) => l.ts)) + 2.5 * 3600 > now);
   const done = all.filter((c) => c.status === "kazandı");
@@ -504,6 +505,36 @@ function renderSkorKupon() {
   h += skorHist();
   const past = done.filter((c) => recent(wonAt(c))).sort((a, b) => wonAt(b) - wonAt(a));
   if (past.length) h += `<h2>Tutan skor kuponları <span class="note">(son ${DAYS_KEEP} gün, en yeniden eskiye; güne tıklayınca açılır)</span></h2>` + couponDays(past);
+  el.innerHTML = h;
+}
+
+function renderGunlukKupon() {
+  const el = $("#tab-gunlukkupon");
+  if (!el) return;
+  if (!KUPON) { el.innerHTML = `<p class="note">Kupon verisi yükleniyor...</p>`; return; }
+  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && c.kind === "gunluk2");
+  const now = Date.now() / 1000;
+  const active = all.filter((c) => c.status === "bekliyor" && Math.max(...c.legs.map((l) => l.ts)) + 2.5 * 3600 > now);
+  const done = all.filter((c) => c.status === "kazandı");
+  const past = done.filter((c) => recent(wonAt(c))).sort((a, b) => wonAt(b) - wonAt(a));
+  const avgOdd = past.length ? past.reduce((s, c) => s + (c.odd || 0), 0) / past.length : null;
+  let h = `<p class="note">Her gün (TR saatine göre) günün kalan iddaa maçlarından en fazla <b>2 adet</b>, <b>en fazla 3 maçlık</b> (2 veya 3 maç), toplam oranı <b>2,50 – 7,00</b> arasında olan ve tutma olasılığı en yüksek kuponlar hazırlanır.
+    <b>Tüm maçlar ve oranlar yalnızca iddaa bültenindendir</b> (Bet365 / William Hill oranlarıyla tamamlanan marketler kullanılmaz; iki kupon kendi arasında ortak maç içermez). Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
+  h += `<div class="cards">
+    <div class="card"><div class="t">Hazır günlük kupon</div><div class="v">${active.length}</div><div class="s">günde en fazla 2 adet</div></div>
+    <div class="card"><div class="t">Tutan günlük kupon</div><div class="v">${past.length}</div><div class="s">son ${DAYS_KEEP} gün</div></div>
+    <div class="card"><div class="t">Tutanlarda ort. oran</div><div class="v">${avgOdd ? avgOdd.toFixed(2) : "-"}</div><div class="s">hedef aralık 2.50 - 7.00</div></div>
+  </div>`;
+  const ready = active.slice().sort((a, b) => b.p - a.p);
+  if (ready.length) {
+    h += `<h2>Günün hazır kuponları <span class="note">(tutma olasılığı en yüksekten düşüğe)</span></h2>`;
+    ready.forEach((c, i) => (h += couponCard(c, i === 0)));
+  } else {
+    h += `<p class="note">Şu an bekleyen günlük kupon yok. Yeni günde (TR 00:00) veya bültene uygun iddaa maçları girdiğinde 2 kupon otomatik hazırlanır.</p>`;
+  }
+  if (past.length) {
+    h += `<h2>Tutan günlük kuponlar <span class="note">(son ${DAYS_KEEP} gün, en yeniden eskiye; güne tıklayınca açılır)</span></h2>` + couponDays(past);
+  }
   el.innerHTML = h;
 }
 
@@ -736,6 +767,165 @@ function tutanDetail(i) {
   $("#t-det").scrollIntoView({ behavior: "smooth" });
 }
 
+// ---------- spor toto oran analizi ----------
+let SPORTOTO = null;
+const stNum = (v) => { const n = parseFloat(String(v || "").replace(",", ".").trim()); return n > 1 ? n : null; };
+function stPickOdds(m, pref) {
+  const o = m.oran || {};
+  if (pref === "iddaa") return o.iddaa ? { o: o.iddaa, src: "iddaa", bk: "iddaa" } : null;
+  if (pref === "fs") {
+    if (o.bet365) return { o: o.bet365, src: "fs", bk: "Bet365" };
+    if (o.williamhill) return { o: o.williamhill, src: "fs", bk: "William Hill" };
+    if (o.diger) return { o: o.diger, src: "fs", bk: "Diğer" };
+    return null;
+  }
+  if (o.iddaa) return { o: o.iddaa, src: "iddaa", bk: "iddaa" };
+  if (o.bet365) return { o: o.bet365, src: "fs", bk: "Bet365" };
+  if (o.williamhill) return { o: o.williamhill, src: "fs", bk: "William Hill" };
+  if (o.diger) return { o: o.diger, src: "fs", bk: "Diğer" };
+  return null;
+}
+function stMatchHistory(o, src, pref, tol, mode) {
+  if (!o || !ALL.length) return [];
+  const t = tol + 1e-9;
+  const chk = mode === "1x2" ? [0, 1, 2] : mode === "12" ? [0, 2] : mode === "1" ? [0] : mode === "X" ? [1] : [2];
+  const keys = ["1", "X", "2"];
+  const activeIdx = chk.filter((i) => o[i] != null);
+  if (!activeIdx.length) return [];
+  const out = [];
+  for (const m of ALL) {
+    if (pref !== "all" && m.src !== src) continue;
+    let dist = 0, ok = true;
+    for (const i of activeIdx) {
+      const v = cls(m, keys[i]);
+      if (!v) { ok = false; break; }
+      const d = Math.abs(v - o[i]);
+      if (d > t) { ok = false; break; }
+      dist += d;
+    }
+    if (ok) out.push({ m, dist });
+  }
+  out.sort((a, b) => a.dist - b.dist || b.m.ts - a.m.ts);
+  return out;
+}
+function stTopScores(hits, n = 3) {
+  const c = {};
+  for (const { m } of hits) { const s = `${m.fh}-${m.fa}`; c[s] = (c[s] || 0) + 1; }
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+function stResLabel(m) { return m.fh > m.fa ? "1" : m.fh < m.fa ? "2" : "X"; }
+function renderSporToto() {
+  const el = $("#tab-sportoto");
+  if (!el) return;
+  if (!SPORTOTO && !ALL.length) { el.innerHTML = `<p class="note">Spor Toto ve geçmiş maç verisi yükleniyor...</p>`; return; }
+  const tol = parseFloat(state.stTol), pref = state.stSrc, mode = state.stMode;
+  const maclar = (SPORTOTO && SPORTOTO.maclar) || [];
+  const man = state.stManual;
+  let h = `<p class="note">Bu haftanın <b>Spor Toto</b> maçlarındaki 1-X-2 oranlarını, son 3 ayda aynı veya benzer oranlarla oynanıp biten geçmiş maçlarla (${ALL.length.toLocaleString("tr-TR")} maç) kıyaslar ve o oranlarda hangi skorların çıktığını gösterir. Bir maça tıklayınca skor dağılımı ve geçmiş maçlar açılır; isterseniz aşağıdan elle oran da girebilirsiniz.${SPORTOTO && SPORTOTO.updated ? ` Spor Toto güncellemesi: <b>${SPORTOTO.hafta}. Hafta</b> (${esc(SPORTOTO.ad)}) · ${fmtT(SPORTOTO.updated)}` : ""}</p>`;
+  h += `<div class="filters">
+    <label>Oran kaynağı <select id="st-src">
+      <option value="auto"${pref === "auto" ? " selected" : ""}>Otomatik (iddaa → iddaa, Bet365/WH → Bet365/WH)</option>
+      <option value="iddaa"${pref === "iddaa" ? " selected" : ""}>Sadece iddaa</option>
+      <option value="fs"${pref === "fs" ? " selected" : ""}>Sadece Bet365 / William Hill</option>
+      <option value="all"${pref === "all" ? " selected" : ""}>Tüm geçmiş (iddaa + Bet365/WH)</option>
+    </select></label>
+    <label>Hassasiyet <select id="st-tol">
+      <option value="0"${state.stTol === "0" ? " selected" : ""}>Tam aynı (0.00)</option>
+      <option value="0.05"${state.stTol === "0.05" ? " selected" : ""}>± 0.05</option>
+      <option value="0.10"${state.stTol === "0.10" ? " selected" : ""}>± 0.10</option>
+      <option value="0.15"${state.stTol === "0.15" ? " selected" : ""}>± 0.15</option>
+      <option value="0.25"${state.stTol === "0.25" ? " selected" : ""}>± 0.25</option>
+    </select></label>
+    <label>Karşılaştırma <select id="st-mode">
+      <option value="1x2"${mode === "1x2" ? " selected" : ""}>MS 1 + X + 2 birlikte</option>
+      <option value="12"${mode === "12" ? " selected" : ""}>MS 1 + MS 2 birlikte</option>
+      <option value="1"${mode === "1" ? " selected" : ""}>Sadece MS 1 oranı</option>
+      <option value="X"${mode === "X" ? " selected" : ""}>Sadece MS X oranı</option>
+      <option value="2"${mode === "2" ? " selected" : ""}>Sadece MS 2 oranı</option>
+    </select></label>
+  </div>`;
+  h += `<div class="filters">
+    <label>Manuel MS 1 <input id="st-o1" type="text" inputmode="decimal" placeholder="örn. 2,10" value="${man && man[0] ? man[0] : ""}" style="width:90px"></label>
+    <label>MS X <input id="st-ox" type="text" inputmode="decimal" placeholder="örn. 3,40" value="${man && man[1] ? man[1] : ""}" style="width:90px"></label>
+    <label>MS 2 <input id="st-o2" type="text" inputmode="decimal" placeholder="örn. 3,00" value="${man && man[2] ? man[2] : ""}" style="width:90px"></label>
+    <button id="st-go">Oranları İncele</button>
+    ${man ? `<button id="st-clr">Spor Toto'ya Dön</button>` : ""}
+  </div>`;
+
+  let selInfo = null;
+  if (maclar.length) {
+    const firstWithOdds = maclar.find((m) => stPickOdds(m, pref));
+    if (!man && state.stNo == null && firstWithOdds) state.stNo = firstWithOdds.no;
+    h += `<h2>${SPORTOTO.hafta}. Hafta Spor Toto Maçları <span class="note">(satıra tıklayınca geçmiş skor analizi açılır)</span></h2>
+      <div class="scroll"><table class="skl"><tr><th>#</th><th>Tarih</th><th class="l">Lig</th><th class="l">Maç</th><th>MS 1</th><th>MS X</th><th>MS 2</th><th>Kaynak</th><th>Benzer maç</th><th>1 / X / 2 %</th><th class="l">En sık MS skorları</th></tr>`;
+    for (const m of maclar) {
+      const pk = stPickOdds(m, pref);
+      const hits = pk ? stMatchHistory(pk.o, pk.src, pref, tol, mode) : [];
+      const n = hits.length;
+      const c1 = hits.filter((x) => x.m.fh > x.m.fa).length;
+      const cx = hits.filter((x) => x.m.fh === x.m.fa).length;
+      const c2 = n - c1 - cx;
+      const tops = stTopScores(hits, 3).map(([s, k]) => `<b>${s}</b> <span class="note">(${k})</span>`).join(" · ");
+      const active = !man && state.stNo === m.no;
+      if (active) selInfo = { title: `#${m.no} ${m.ev} - ${m.dep}`, sub: `${m.ts ? fmtT(m.ts) : ""} ${m.lig ? "· " + m.lig : ""}`, pk, hits };
+      h += `<tr data-stno="${m.no}" style="cursor:pointer" class="${active ? "sel" : ""}">
+        <td>${m.no}</td><td>${m.ts ? fmtT(m.ts) : "-"}</td><td class="l">${esc(m.lig || "-")}</td><td class="l"><b>${esc(m.ev)} - ${esc(m.dep)}</b></td>
+        <td>${pk ? pk.o[0].toFixed(2) : "-"}</td><td>${pk ? pk.o[1].toFixed(2) : "-"}</td><td>${pk ? pk.o[2].toFixed(2) : "-"}</td>
+        <td>${pk ? esc(pk.bk) : `<span class="note">oran yok</span>`}</td>
+        <td><b>${pk ? n : "-"}</b></td>
+        <td>${n ? `%${Math.round((100 * c1) / n)} / %${Math.round((100 * cx) / n)} / %${Math.round((100 * c2) / n)}` : "-"}</td>
+        <td class="l">${tops || "-"}</td></tr>`;
+    }
+    h += `</table></div>`;
+  } else {
+    h += `<p class="note">Şu an Spor Toto program verisi yok; yukarıdan manuel 1-X-2 oranı girerek geçmiş skorları inceleyebilirsiniz.</p>`;
+  }
+
+  if (man) {
+    const src = pref === "iddaa" ? "iddaa" : "fs";
+    const hits = stMatchHistory(man, src, pref === "auto" ? "all" : pref, tol, mode);
+    selInfo = { title: "Manuel Oran Analizi", sub: `Aranan oranlar: ${man.map((x, i) => (x ? `${["1", "X", "2"][i]}=${x.toFixed(2)}` : "")).filter(Boolean).join(" · ")}`, pk: { o: man, src, bk: pref === "iddaa" ? "iddaa" : pref === "fs" ? "Bet365/WH" : "Tümü" }, hits };
+  }
+
+  if (selInfo) {
+    const { title, sub, pk, hits } = selInfo;
+    const ms = hits.map((x) => x.m), n = ms.length;
+    const c1 = ms.filter((m) => m.fh > m.fa).length, cx = ms.filter((m) => m.fh === m.fa).length, c2 = n - c1 - cx;
+    const o25 = ms.filter((m) => tot(m) > 2.5).length, kg = ms.filter((m) => m.fh > 0 && m.fa > 0).length;
+    h += `<div id="st-det" class="cp top" style="margin-top:14px"><div class="cp-h">
+      <span class="big">${esc(title)}</span><span>${esc(sub)}</span>
+      ${pk ? `<span class="tag">${esc(pk.bk)} · ${pk.o.map((x) => (x ? x.toFixed(2) : "-")).join(" / ")}</span>` : ""}
+      <span class="note" style="margin:0">Hassasiyet: ±${tol.toFixed(2)}</span></div>`;
+    if (!pk) {
+      h += `<p class="note">Bu maç için seçili kaynakta henüz oran açılmamış. "Oran kaynağı"nı değiştirerek veya yukarıdan manuel oran girerek inceleyebilirsiniz.</p></div>`;
+    } else if (!n) {
+      h += `<p class="note">Geçmiş maçlarda bu oran aralığında (${pk.o.map((x) => (x ? x.toFixed(2) : "-")).join(" / ")}, ±${tol.toFixed(2)}) eşleşen maç bulunamadı. Hassasiyeti ± 0.15 / ± 0.25 yapmayı, "Karşılaştırma"yı daraltmayı veya "Oran kaynağı"nı "Tüm geçmiş" seçmeyi deneyin.</p></div>`;
+    } else {
+      h += `<div class="cards" style="margin-bottom:12px">
+        <div class="card"><div class="t">Benzer geçmiş maç</div><div class="v">${n}</div><div class="s">son 3 ay</div></div>
+        <div class="card"><div class="t">MS 1</div><div class="v">%${f1(pct(c1, n))}</div><div class="s">${c1} maç</div></div>
+        <div class="card"><div class="t">MS X</div><div class="v">%${f1(pct(cx, n))}</div><div class="s">${cx} maç</div></div>
+        <div class="card"><div class="t">MS 2</div><div class="v">%${f1(pct(c2, n))}</div><div class="s">${c2} maç</div></div>
+        <div class="card"><div class="t">2.5 Üst</div><div class="v">%${f1(pct(o25, n))}</div><div class="s">${o25} maç</div></div>
+        <div class="card"><div class="t">KG Var</div><div class="v">%${f1(pct(kg, n))}</div><div class="s">${kg} maç</div></div>
+      </div>`;
+      h += `<div class="sks">
+        <div class="sk"><div class="t">Maç Sonu (MS) skor dağılımı</div>${scoreDist(ms, (m) => `${m.fh}-${m.fa}`, 15)}</div>
+        <div class="sk"><div class="t">İlk Yarı (İY) skor dağılımı</div>${scoreDist(ms, (m) => (m.hh == null ? null : `${m.hh}-${m.ha}`), 12)}</div>
+      </div>`;
+      h += `<h3>Geçmişte aynı / benzer oranlarda biten maçlar <span class="note">(orana en yakın olandan sıralı${n > 200 ? ", ilk 200 gösteriliyor" : ""})</span></h3>
+        <div class="scroll"><table><tr><th>Tarih</th><th class="l">Lig</th><th class="l">Maç</th><th>İY</th><th>MS</th><th>Sonuç</th><th>MS 1</th><th>MS X</th><th>MS 2</th><th>Kaynak</th></tr>`;
+      for (const { m } of hits.slice(0, 200)) {
+        h += `<tr><td>${new Date(m.ts * 1000).toLocaleDateString("tr-TR")}</td><td class="l">${esc(m.lg)}</td><td class="l">${esc(m.h)} - ${esc(m.a)}</td>
+          <td>${m.hh == null ? "-" : `${m.hh}-${m.ha}`}</td><td><b>${m.fh}-${m.fa}</b></td><td><b>${stResLabel(m)}</b></td>
+          <td>${f2(cls(m, "1"))}</td><td>${f2(cls(m, "X"))}</td><td>${f2(cls(m, "2"))}</td><td>${m.src === "iddaa" ? "iddaa" : "Bet365/WH"}</td></tr>`;
+      }
+      h += `</table></div></div>`;
+    }
+  }
+  el.innerHTML = h;
+}
+
 // ---------- filtre & olaylar ----------
 function applyFilters() {
   const src = $("#f-src").value, days = +$("#f-days").value, lg = $("#f-lg").value;
@@ -752,10 +942,10 @@ function renderAll() {
   if (!VIEW.length) {
     const msg = `<p class="note">Bu filtrede maç yok.${$("#f-src").value === "iddaa" ? " iddaa oranları bu uygulama çalıştıkça birikir; ilk günlerde az veri olması normaldir." : ""}</p>`;
     ["ozet", "ust", "iy", "iyms", "liste"].forEach((t) => ($("#tab-" + t).innerHTML = msg));
-    renderKupon(); renderSkor();
+    renderKupon(); renderSkor(); renderSporToto();
     return;
   }
-  renderOzet(); renderUst(); renderIy(); renderIyms(); renderListe(); renderKupon(); renderSkor();
+  renderOzet(); renderUst(); renderIy(); renderIyms(); renderListe(); renderKupon(); renderSkor(); renderSporToto();
 }
 
 function showTab(t) {
@@ -774,6 +964,9 @@ document.addEventListener("click", (e) => {
   else if (b.id === "a-go") runAra();
   else if (b.id === "a-pgo") runAraP();
   else if (b.id === "t-go") runTutan();
+  else if (b.id === "st-go") { const o = [stNum($("#st-o1").value), stNum($("#st-ox").value), stNum($("#st-o2").value)]; if (o.some(Boolean)) { state.stManual = o; renderSporToto(); } }
+  else if (b.id === "st-clr") { state.stManual = null; renderSporToto(); }
+  else if (b.closest && b.closest("[data-stno]")) { state.stNo = +b.closest("[data-stno]").dataset.stno; state.stManual = null; renderSporToto(); const d = $("#st-det"); if (d) d.scrollIntoView({ behavior: "smooth" }); }
   else if (b.closest && b.closest("[data-gg]")) { const d = $("#gg-" + b.closest("[data-gg]").dataset.gg); d.style.display = d.style.display === "none" ? "" : "none"; }
   else if (b.closest && b.closest("[data-tg]")) tutanDetail(+b.closest("[data-tg]").dataset.tg);
 });
@@ -783,6 +976,9 @@ document.addEventListener("change", (e) => {
   else if (id === "a-odd" || id === "a-tol") { if ($("#a-odd").value) runAra(); }
   else if (id.startsWith("a-")) { if (araMode === "prob" && $("#a-prob").value) runAraP(); else if ($("#a-odd").value) runAra(); }
   else if (id.startsWith("t-")) runTutan();
+  else if (id === "st-src") { state.stSrc = e.target.value; renderSporToto(); }
+  else if (id === "st-tol") { state.stTol = e.target.value; renderSporToto(); }
+  else if (id === "st-mode") { state.stMode = e.target.value; renderSporToto(); }
   else if (id.startsWith("g-") && !["g-ust", "g-iy", "g-iyms"].includes(id)) runGunluk();
   else if (id.startsWith("f-")) { state.listN = 200; applyFilters(); }
   else if (id === "g-ust") { state.ustGroup = e.target.value; renderUst(); }
@@ -814,6 +1010,8 @@ renderAra();
 renderTutan();
 fetch("data/oranlar.json?" + Date.now()).then((r) => r.json()).then((d) => { ORAN = d; runTutan(); renderGunluk(); })
   .catch(() => { ORAN = { matches: [], labels: {}, updated: 0 }; runTutan(); renderGunluk(); });
-document.addEventListener("keydown", (e) => { if (e.target.id === "t-odd" && e.key === "Enter") runTutan(); else if (e.target.id === "a-odd" && e.key === "Enter") runAra(); else if (e.target.id === "a-prob" && e.key === "Enter") runAraP(); });
+document.addEventListener("keydown", (e) => { if (e.target.id === "t-odd" && e.key === "Enter") runTutan(); else if (e.target.id === "a-odd" && e.key === "Enter") runAra(); else if (e.target.id === "a-prob" && e.key === "Enter") runAraP(); else if (["st-o1", "st-ox", "st-o2"].includes(e.target.id) && e.key === "Enter") { const o = [stNum($("#st-o1").value), stNum($("#st-ox").value), stNum($("#st-o2").value)]; if (o.some(Boolean)) { state.stManual = o; renderSporToto(); } } });
 fetch("data/bulten.json?" + Date.now()).then((r) => r.json()).then((d) => { BULTEN = d; if ($("#t-res") && $("#t-odd").value) runTutan(); })
   .catch(() => { BULTEN = { matches: [], updated: 0 }; });
+fetch("data/sportoto.json?" + Date.now()).then((r) => r.json()).then((d) => { SPORTOTO = d; renderSporToto(); })
+  .catch(() => { SPORTOTO = { maclar: [], updated: 0 }; renderSporToto(); });

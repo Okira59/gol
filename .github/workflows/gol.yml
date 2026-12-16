@@ -53,6 +53,9 @@ jobs:
       - name: Skor olasılıkları
         if: steps.gate.outputs.run
         run: python -u skor.py
+      - name: Spor Toto programı ve oranları
+        if: steps.gate.outputs.run
+        run: python -u sportoto.py
       - name: Kaydet
         if: steps.gate.outputs.run
         run: |
