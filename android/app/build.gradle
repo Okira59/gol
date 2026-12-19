@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+def admobProps = new Properties()
+def admobFile = rootProject.file("admob.properties")
+if (admobFile.exists()) {
+    admobFile.withInputStream { admobProps.load(it) }
+}
+def admobAppId = project.findProperty("ADMOB_APP_ID") ?: admobProps.getProperty("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
+def admobBannerId = project.findProperty("ADMOB_BANNER_ID") ?: admobProps.getProperty("ADMOB_BANNER_ID", "ca-app-pub-3940256099942544/6300978111")
+
+android {
+    namespace 'com.okira59.gunlukkuponlar'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.okira59.gunlukkuponlar"
+        minSdk 24
+        targetSdk 36
+        versionCode 3
+        versionName "1.2.0"
+
+        manifestPlaceholders = [admobAppId: admobAppId]
+        buildConfigField "String", "ADMOB_BANNER_ID", "\"${admobBannerId}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def ks = project.findProperty("keystorePath")
+            if (ks) {
+                storeFile file(ks)
+                storePassword project.findProperty("keystorePassword") ?: ""
+                keyAlias project.findProperty("keyAlias") ?: "upload"
+                keyPassword project.findProperty("keyPassword") ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (project.findProperty("keystorePath")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+}

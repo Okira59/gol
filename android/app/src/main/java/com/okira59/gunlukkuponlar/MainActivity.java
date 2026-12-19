@@ -7,6 +7,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -17,12 +18,19 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.MobileAds;
 
 public class MainActivity extends Activity {
     private static final String APP_URL = "https://okira59.github.io/gol/gunluk/?app=1";
     private WebView webView;
+    private AdView adView;
     private OnBackInvokedCallback backCallback;
 
     @Override
@@ -30,7 +38,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         final int bg = Color.parseColor("#0f172a");
-        FrameLayout root = new FrameLayout(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(bg);
         root.setFitsSystemWindows(false);
 
@@ -64,7 +73,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " GunlukKuponlarApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " GunlukKuponlarApp/1.2");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -98,10 +107,28 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(webView, new FrameLayout.LayoutParams(
+        LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
+        );
+        root.addView(webView, webParams);
+
+        // Google AdMob alt banner alanı (içeriğin üzerine binmez)
+        FrameLayout adContainer = new FrameLayout(this);
+        adContainer.setBackgroundColor(bg);
+        adView = new AdView(this);
+        adView.setAdSize(AdSize.BANNER);
+        adView.setAdUnitId(BuildConfig.ADMOB_BANNER_ID);
+        FrameLayout.LayoutParams adLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_HORIZONTAL
+        );
+        adContainer.addView(adView, adLp);
+        root.addView(adContainer, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
+            ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+
         setContentView(root);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -129,6 +156,17 @@ public class MainActivity extends Activity {
             );
         }
 
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                MobileAds.initialize(MainActivity.this, status -> runOnUiThread(() -> {
+                    if (adView != null) {
+                        adView.loadAd(new AdRequest.Builder().build());
+                    }
+                }));
+            }
+        }).start();
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
@@ -137,11 +175,27 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (adView != null) adView.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (adView != null) adView.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (adView != null) adView.destroy();
+        super.onDestroy();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (webView != null) {
-            webView.saveState(outState);
-        }
+        if (webView != null) webView.saveState(outState);
     }
 
     @Override
