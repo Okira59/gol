@@ -118,6 +118,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(15,23,42,.95);backdrop-fi
   <div class="foot">
     <a class="apk-btn" id="apk-link" href="./GunlukKuponlar.apk" download>⬇ Android APK İndir</a>
     <div id="t-disc"></div>
+    <a href="./privacy.html" style="color:var(--mut);text-decoration:underline;font-size:11px">Gizlilik Politikası / Privacy Policy</a>
   </div>
 </main>
 
@@ -238,9 +239,10 @@ function trPick(pick, lang) {
 }
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let LANG = localStorage.getItem("gk_lang") || "tr";
+const qs = new URLSearchParams(location.search);
+let LANG = qs.get("lang") || localStorage.getItem("gk_lang") || "tr";
 if (!I18N[LANG]) LANG = "tr";
-let VIEW = "active", MBSF = "all", DATA = null;
+let VIEW = qs.get("tab") || "active", MBSF = "all", DATA = null;
 
 const isApp = location.search.includes("app=1") || /GunlukKuponlarApp/i.test(navigator.userAgent);
 if (isApp) document.getElementById("apk-link").style.display = "none";
