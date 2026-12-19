@@ -90,7 +90,7 @@ def snapshot(db):
     comps = get_json(f"{SB}/competitions") or {}
     cname = {c["i"]: c["n"] for c in comps.get("data") or []}
     now = time.time()
-    events = [e for e in js["data"]["events"] if not e.get("il") and 0 < e.get("d", 0) - now < HORIZON
+    events = [e for e in js["data"]["events"] if 0 < e.get("d", 0) - now < HORIZON
               and allowed(cname.get(e.get("ci"), ""))]
 
     def detail(e):
@@ -111,6 +111,8 @@ def snapshot(db):
                 "h": e.get("hn", ""), "a": e.get("an", ""), "odds": {},
             })
             rec["ts"] = e["d"]
+            if e.get("mbc"):
+                rec["mbs"] = int(e["mbc"])
             hs = score_odds(markets)
             if hs:
                 rec["hs"] = hs

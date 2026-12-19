@@ -204,7 +204,8 @@ def candidates(events, table, t0, t1, lo, hi, min_n, keys=None):
                 continue
             out.append({"id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"],
                         "k": k, "pick": label(k), "odd": odd, "p": round(p, 4), "p0": round(p0, 4),
-                        "bk": "Bet365/WH" if k in e.get("ext", ()) else "iddaa", "mix": e.get("mix", {}).get(k, "iddaa")})
+                        "bk": "Bet365/WH" if k in e.get("ext", ()) else "iddaa", "mix": e.get("mix", {}).get(k, "iddaa"),
+                        **({"mbs": int(e["mbs"])} if e.get("mbs") else {})})
     return out
 
 
@@ -405,7 +406,9 @@ def daily_set(events, table, now, t1=None, used=None, cnt=None):
 
 def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
     """Her gün en fazla 2 adet, max 3 maçlık (2 veya 3 maç), toplam oranı 2.50-7.00 arasında,
-    yalnızca iddaa oranlarından oluşan en yüksek tutma olasılıklı kuponlar (kendi aralarında maç çakışmaz)."""
+    yalnızca iddaa oranlarından oluşan en yüksek tutma olasılıklı kuponlar (kendi aralarında maç çakışmaz).
+    MBS kuralı: 2 maçlık kuponda sadece MBS 1-2 maçları, 3 maçlık kuponda MBS 1-2-3 maçları seçilir;
+    MBS 1-2 maçları aday havuzunda öncelikli tutulur."""
     t1 = t1 or day_end(now)
     cands = [x for x in candidates(events, table, now + MIN_LEAD, t1, 1.15, 5.00, min_n=40)
              if x["bk"] == "iddaa" and x["p"] >= MIN_LEG_P]
@@ -420,18 +423,32 @@ def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
                 pool.append(x)
                 mo = x["odd"]
     pool.sort(key=lambda c: -c["p"])
+
+    def bucket(xs, a=18, b=18, c=14):
+        return ([x for x in xs if x["odd"] < 1.50][:a]
+                + [x for x in xs if 1.50 <= x["odd"] < 2.00][:b]
+                + [x for x in xs if x["odd"] >= 2.00][:c])
+
     out, used = [], set(used)
     for _ in range(count):
         avail = [x for x in pool if x["id"] not in used]
-        cur = ([x for x in avail if x["odd"] < 1.50][:18]
-               + [x for x in avail if 1.50 <= x["odd"] < 2.00][:18]
-               + [x for x in avail if x["odd"] >= 2.00][:14])
+        avail2 = [x for x in avail if (x.get("mbs") or 3) <= 2]
+        cur2 = bucket(avail2, 22, 22, 18)
+        seen3 = set()
+        cur3 = []
+        for x in bucket(avail2, 10, 10, 8) + bucket(avail, 14, 14, 10):
+            key = (x["id"], x["k"])
+            if key not in seen3:
+                seen3.add(key)
+                cur3.append(x)
         best = None
-        for n in DAILY2_SIZES:
+        for n, cur in ((2, cur2), (3, cur3)):
             if n > len(cur):
                 continue
             for legs in combinations(cur, n):
                 if len({l["id"] for l in legs}) < n:
+                    continue
+                if any((l.get("mbs") or 3) > n for l in legs):
                     continue
                 odd = prod(l["odd"] for l in legs)
                 if not (DAILY2_MIN_ODD <= odd <= DAILY2_MAX_ODD):

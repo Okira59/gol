@@ -393,7 +393,8 @@ function couponCard(c, top) {
     <div class="scroll"><table><tr><th>Saat</th><th class="l">Lig</th><th class="l">Maç</th><th class="l">Tahmin</th><th>Oran</th><th>Olasılık</th><th>Oranın ima ettiği</th><th>Skor (İY / MS)</th></tr>`;
   for (const l of c.legs) {
     const r = l.r === true ? `<span class="pos">✓</span>` : l.r === false ? `<span class="neg">✗</span>` : "";
-    h += `<tr><td>${fmtT(l.ts)}</td><td class="l">${esc(l.lg)}</td><td class="l">${esc(l.h)} - ${esc(l.a)}</td><td class="l"><b>${esc(l.pick)}</b>${l.bk && l.bk !== "iddaa" ? ` <span class="note">(${esc(l.bk)})</span>` : ""}${l.ref ? ` <span class="note">(Bet365/WH kıyas: ${l.ref.toFixed(2)})</span>` : ""}${mixNote(l.mix)}</td>
+    const mbs = l.mbs ? ` <span class="tag" style="font-size:10px;padding:1px 5px">MBS ${l.mbs}</span>` : "";
+    h += `<tr><td>${fmtT(l.ts)}</td><td class="l">${esc(l.lg)}</td><td class="l">${esc(l.h)} - ${esc(l.a)}${mbs}</td><td class="l"><b>${esc(l.pick)}</b>${l.bk && l.bk !== "iddaa" ? ` <span class="note">(${esc(l.bk)})</span>` : ""}${l.ref ? ` <span class="note">(Bet365/WH kıyas: ${l.ref.toFixed(2)})</span>` : ""}${mixNote(l.mix)}</td>
       <td>${l.odd.toFixed(2)}</td><td>%${f1(l.p * 100)}</td><td>%${f1(l.p0 * 100)}</td><td>${l.score ? esc(l.score) + " " + r : "-"}</td></tr>`;
   }
   return h + "</table></div></div>";
@@ -519,7 +520,8 @@ function renderGunlukKupon() {
   const past = done.filter((c) => recent(wonAt(c))).sort((a, b) => wonAt(b) - wonAt(a));
   const avgOdd = past.length ? past.reduce((s, c) => s + (c.odd || 0), 0) / past.length : null;
   let h = `<p class="note">Her gün (TR saatine göre) günün kalan iddaa maçlarından en fazla <b>2 adet</b>, <b>en fazla 3 maçlık</b> (2 veya 3 maç), toplam oranı <b>2,50 – 7,00</b> arasında olan ve tutma olasılığı en yüksek kuponlar hazırlanır.
-    <b>Tüm maçlar ve oranlar yalnızca iddaa bültenindendir</b> (Bet365 / William Hill oranlarıyla tamamlanan marketler kullanılmaz; iki kupon kendi arasında ortak maç içermez). Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
+    2 maçlık kuponlarda yalnızca <b>MBS 1–2</b>, 3 maçlık kuponlarda <b>MBS 1–2–3</b> iddaa maçları seçilir.
+    <a href="./gunluk/" style="color:#4ade80;font-weight:600">Ayrı Günlük Kuponlar Paneli ↗</a> · Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
   h += `<div class="cards">
     <div class="card"><div class="t">Hazır günlük kupon</div><div class="v">${active.length}</div><div class="s">günde en fazla 2 adet</div></div>
     <div class="card"><div class="t">Tutan günlük kupon</div><div class="v">${past.length}</div><div class="s">son ${DAYS_KEEP} gün</div></div>
