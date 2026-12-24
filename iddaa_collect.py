@@ -22,7 +22,7 @@ ST = "https://statisticsv2.iddaa.com"
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 FILE = os.path.join(DATA, "iddaa.json")
 TR = timezone(timedelta(hours=3))
-HORIZON = 36 * 3600  # sadece 36 saat içinde başlayacak maçların detay oranları
+HORIZON = 54 * 3600  # 54 saat içinde başlayacak maçların detay oranları
 
 session = requests.Session()
 
@@ -62,6 +62,8 @@ def market_odds(markets):
                 k = {"Var": "kgv", "Yok": "kgy"}.get(n)
             elif t == 2 and st == 720:
                 k = {"Var": "ikgv", "Yok": "ikgy"}.get(n)
+            elif t == 2 and st == 92:
+                k = {"1 ve 0": "dc1x", "1 ve 2": "dc12", "0 ve 2": "dcx2"}.get(n)
             elif t == 2 and st == 717 and n and re.fullmatch(r"\d:\d", n):
                 k = "ics" + n.replace(":", "-")
             if k:

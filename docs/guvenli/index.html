@@ -135,7 +135,7 @@ const I18N = {
     act: "8 Saatlik Kupon",
     top: "Güvenli Aday",
     win: "Kazanan (30g)",
-    info: "<b>Şeytanın Avukatı Modu:</b> Her <b>8 saatte bir</b> (TR 00 / 08 / 16) kalan iddaa maçlarından <b>2.50 – 5.00</b> oranlı <b>1–2 kupon</b> üretir. Yalnızca düşük varyanslı marketler, geniş geçmiş örneklem, oran hareketi ve alt güven sınırı (<b>p_safe</b>) kullanılır; her maçın yatma riski açıkça gösterilir.",
+    info: "<b>Şeytanın Avukatı Modu:</b> Her <b>8 saatte bir</b> (TR 00 / 08 / 16) iddaa bülteninden (Çifte Şans dahil) <b>2.50 – 5.00</b> oranlı, tutma olasılığı en yüksek <b>1–2 kupon</b> üretir. Not: 2.50 oranlı bir kuponun matematiksel tavanı %40'tır (iddaa marjıyla en iyi aralık ~%30–35); panel bu aralıktaki en az riskli kombinasyonları ve her maçın olası yatma nedenini gösterir.",
     tAct: "8 Saatlik Kuponlar",
     tTop: "En Güvenli Maçlar",
     tWon: "Kazananlar",
@@ -145,7 +145,8 @@ const I18N = {
     m3: "MBS 3",
     cp: "Kupon",
     matches: "Maç",
-    safeP: "Alt Güven",
+    safeP: "Tutma Olasılığı",
+    avgP: "Maç Ort. Tutma",
     failR: "Yatma Riski",
     stWait: "Bekliyor",
     stWin: "Kazandı",
@@ -172,6 +173,7 @@ const I18N = {
     },
     rk: {
       fav: "Favori takımın rotasyon, erken kırmızı kart veya verimsiz bitiricilikle puan kaybetme riski.",
+      dc: "Çifte Şans iki sonucu korur; ancak rakibin beklenmedik üstünlüğü veya kırmızı kart sürpriz tek sonucu doğurabilir.",
       under: "İlk 15–20 dakikada gelecek erken gol maçı açıp tempoyu ve gol sayısını beklenmedik biçimde yükseltebilir.",
       over: "İki takımın temkinli/kilitli oyunu veya kaleci performansı gol barajının altında kalmasına yol açabilir.",
       ht_over: "İlk yarıda düşük tempo, sakatlık/duraksama veya temkinli başlangıç 0-0 devreyi getirebilir.",
@@ -197,7 +199,8 @@ const I18N = {
     m3: "MBS 3",
     cp: "Coupon",
     matches: "Legs",
-    safeP: "Safe Prob",
+    safeP: "Win Prob",
+    avgP: "Avg Leg Prob",
     failR: "Fail Risk",
     stWait: "Pending",
     stWin: "Won",
@@ -224,6 +227,7 @@ const I18N = {
     },
     rk: {
       fav: "Favorite rotation, early red card, or poor finishing can cause dropped points.",
+      dc: "Double Chance covers two outcomes, but a red card or unexpected dominance can still force the single losing result.",
       under: "An early goal in the first 15–20 minutes can open the game and push goals above the line.",
       over: "Cautious tactics or strong goalkeeping can keep total goals below the threshold.",
       ht_over: "Slow first-half tempo or stoppages can produce a 0-0 halftime score.",
@@ -249,7 +253,8 @@ const I18N = {
     m3: "MBS 3",
     cp: "Schein",
     matches: "Spiele",
-    safeP: "Konserv. %",
+    safeP: "Treffer-%",
+    avgP: "Ø Spiel-%",
     failR: "Ausfallrisiko",
     stWait: "Offen",
     stWin: "Gewonnen",
@@ -276,6 +281,7 @@ const I18N = {
     },
     rk: {
       fav: "Rotation, frühe Rote Karte oder schwache Chancenverwertung können den Favoriten stoppen.",
+      dc: "Doppelte Chance deckt zwei Ausgänge ab, doch eine Rote Karte oder klare Überlegenheit kann das dritte Ergebnis erzwingen.",
       under: "Ein frühes Tor in den ersten 15–20 Minuten kann das Spiel öffnen und viele Tore auslösen.",
       over: "Vorsichtige Taktik oder starke Torhüter können die Toranzahl niedrig halten.",
       ht_over: "Geringes Anfangstempo kann zu einem 0:0 zur Pause führen.",
@@ -289,11 +295,11 @@ const I18N = {
 function trPick(pick, lang) {
   if (!pick || lang === "tr") return pick || "";
   if (lang === "en") {
-    return pick.replace(/^MS /, "FT ").replace(/^İY\/MS /, "HT/FT ").replace(/^İY /, "HT ")
+    return pick.replace(/^MS /, "FT ").replace(/^ÇŞ /, "DC ").replace(/^İY\/MS /, "HT/FT ").replace(/^İY /, "HT ")
       .replace(/KG Var/, "BTTS Yes").replace(/KG Yok/, "BTTS No")
       .replace(/ Üst$/, " Over").replace(/ Alt$/, " Under");
   }
-  return pick.replace(/^MS /, "ES ").replace(/^İY\/MS /, "HZ/ES ").replace(/^İY /, "HZ ")
+  return pick.replace(/^MS /, "ES ").replace(/^ÇŞ /, "DC ").replace(/^İY\/MS /, "HZ/ES ").replace(/^İY /, "HZ ")
     .replace(/KG Var/, "Beide treffen: Ja").replace(/KG Yok/, "Beide treffen: Nein")
     .replace(/ Üst$/, " Über").replace(/ Alt$/, " Unter");
 }
@@ -341,8 +347,8 @@ function matchMbs(mbsArr) {
 function renderLeg(l) {
   const t = I18N[LANG];
   const da = l.da || {};
-  const ps = da.ps != null ? da.ps : l.p;
-  const fail = ((1 - ps) * 100).toFixed(1);
+  const p = l.p != null ? l.p : (da.ps || 0);
+  const fail = ((1 - p) * 100).toFixed(1);
   const mbs = l.mbs ? `<span class="mbs mbs-${l.mbs}">MBS ${l.mbs}</span>` : "";
   const res = l.r === true ? `<span class="ok">✓ ${esc(l.score || "")}</span>`
             : l.r === false ? `<span class="no">✗ ${esc(l.score || "")}</span>`
@@ -364,7 +370,7 @@ function renderLeg(l) {
       </div>
       <div class="leg-r">
         <div><span class="pick">${esc(trPick(l.pick, LANG))}</span><span class="leg-odd">${Number(l.odd).toFixed(2)}</span></div>
-        <div class="leg-sub">${t.safeP}: <b>%${(ps * 100).toFixed(1)}</b>${res ? " · " + res : ""}</div>
+        <div class="leg-sub">${t.safeP}: <b>%${(p * 100).toFixed(1)}</b>${res ? " · " + res : ""}</div>
       </div>
     </div>
     ${da.ps != null ? `<div class="da-box">
@@ -378,8 +384,9 @@ function renderCard(c, idx, isTop) {
   const t = I18N[LANG];
   const stCls = c.status === "kazandı" ? "st-win" : c.status === "kaybetti" ? "st-lose" : "st-wait";
   const stTxt = c.status === "kazandı" ? t.stWin : c.status === "kaybetti" ? t.stLose : t.stWait;
-  const ps = c.p_safe != null ? c.p_safe : c.p;
-  const fail = ((1 - ps) * 100).toFixed(1);
+  const p = c.p != null ? c.p : (c.p_safe || 0);
+  const avgP = c.legs && c.legs.length ? (c.legs.reduce((s, l) => s + (l.p || 0), 0) / c.legs.length) : p;
+  const fail = ((1 - p) * 100).toFixed(1);
   return `<div class="cp ${isTop ? "top" : ""} ${c.status === "kazandı" ? "win" : ""}">
     <div class="cp-h">
       <div class="cp-l">
@@ -387,12 +394,13 @@ function renderCard(c, idx, isTop) {
         <span class="badge ${stCls}">${stTxt}</span>
       </div>
       <div class="cp-r">
-        <span class="prob-big">%${(ps * 100).toFixed(1)}</span>
+        <span class="prob-big">%${(p * 100).toFixed(1)}</span>
         <span class="odd-big">${Number(c.odd).toFixed(2)}</span>
       </div>
     </div>
     <div class="risk-strip">
-      <span>${t.safeP}: <span class="ok">%${(ps * 100).toFixed(1)}</span></span>
+      <span>${t.safeP}: <span class="ok">%${(p * 100).toFixed(1)}</span></span>
+      <span>${t.avgP}: <span class="ok">%${(avgP * 100).toFixed(1)}</span></span>
       <span>${t.failR}: <span class="bad">%${fail}</span></span>
     </div>
     ${(c.legs || []).map(renderLeg).join("")}

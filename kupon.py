@@ -55,7 +55,7 @@ DAILY2_MIN_ODD, DAILY2_MAX_ODD = 2.50, 7.00  # Günlük 2 kupon: max 3 maçlık,
 DAILY2_SIZES, DAILY2_COUNT = (2, 3), 2
 SAFE_MIN_ODD, SAFE_MAX_ODD = 2.50, 5.00      # Şeytanın Avukatı: 8 saatte bir 1-2 kupon, 2.50-5.00 oran
 SAFE_SIZES, SAFE_COUNT = (2, 3), 2
-SAFE_KEYS = {"1", "2", "o1.5", "o2.5", "u2.5", "u3.5", "u4.5", "io0.5", "iu1.5", "kgv", "kgy"}
+SAFE_KEYS = {"1", "2", "dc1x", "dc12", "dcx2", "o1.5", "o2.5", "u2.5", "u3.5", "u4.5", "io0.5", "iu1.5", "kgv", "kgy"}
 SCORE_SIZES = [4, 5, 6]
 DAILY_SET = [
     ("iyms", ["hf" + a + b for a in "102" for b in "102"], (1.30, 4.00), MIN_ODD),
@@ -83,6 +83,8 @@ HF = [a + b for a in "102" for b in "102"]
 def label(k):
     if k in ("1", "X", "2"):
         return "MS " + k
+    if k in ("dc1x", "dc12", "dcx2"):
+        return {"dc1x": "ÇŞ 1X", "dc12": "ÇŞ 12", "dcx2": "ÇŞ X2"}[k]
     if k in ("i1", "iX", "i2"):
         return "İY " + k[1:]
     if k == "kgv":
@@ -126,6 +128,10 @@ def fair(odds, idx=0):
         s = sum(inv)
         for k, x in zip(g, inv):
             out[k] = x / s
+    if "1" in out and "X" in out and "2" in out:
+        out["dc1x"] = out["1"] + out["X"]
+        out["dc12"] = out["1"] + out["2"]
+        out["dcx2"] = out["X"] + out["2"]
     return out
 
 
@@ -136,6 +142,12 @@ def outcome(k, fh, fa, hh, ha):
         return None
     if k in ("1", "X", "2"):
         return res(fh, fa) == {"1": "1", "X": "0", "2": "2"}[k]
+    if k == "dc1x":
+        return fh >= fa
+    if k == "dc12":
+        return fh != fa
+    if k == "dcx2":
+        return fa >= fh
     if k == "kgv":
         return fh > 0 and fa > 0
     if k == "kgy":
@@ -472,6 +484,8 @@ def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
 def _da_risk_code(k):
     if k in ("1", "2"):
         return "fav"
+    if k.startswith("dc"):
+        return "dc"
     if k.startswith("u"):
         return "under"
     if k.startswith("o"):
@@ -486,69 +500,72 @@ def _da_risk_code(k):
 
 
 def safe_candidates(events, table, now, t1=None):
-    """Şeytanın avukatı filtresi: sadece iddaa'nın düşük varyanslı marketleri, yüksek geçmiş örneklem,
-    oran hareketi (açılış->güncel) kontrolü, bahisçi uyumu ve muhafazakâr alt güven sınırı (p_safe)."""
-    t1 = t1 or (now + 24 * 3600)
+    """Şeytanın avukatı filtresi: sadece iddaa'nın düşük varyanslı marketleri (Çifte Şans dahil),
+    yüksek geçmiş örneklem, oran hareketi kontrolü, bahisçi uyumu ve kalibre tutma olasılığı."""
+    horizons = [t1] if t1 else [now + 24 * 3600, now + 54 * 3600]
     out = []
-    for e in events:
-        if not (now + MIN_LEAD <= e["ts"] < t1):
-            continue
-        fp = e.get("pf") or fair(e["odds"])
-        fp_id = fair(e["odds"])
-        ext_set = set(e.get("ext", ()))
-        for k in SAFE_KEYS:
-            if k not in e["odds"] or k in ext_set or k not in fp:
+    for lim in horizons:
+        out = []
+        for e in events:
+            if not (now + MIN_LEAD <= e["ts"] < lim):
                 continue
-            raw = e["odds"][k]
-            odd = raw[0] if isinstance(raw, list) else raw
-            op = raw[1] if isinstance(raw, list) and len(raw) > 1 else odd
-            if not (1.15 <= odd <= 2.60):
-                continue
-            p0 = fp[k]
-            p, n = estimate(table, k, p0)
-            if n < 60:
-                continue
-            drift = (odd - op) / op if op else 0.0
-            if drift > 0.06:
-                continue  # oran ciddi yükselmiş: piyasa bu seçime karşı hareket ediyor -> ele
-            base = min(p, p0)
-            se = sqrt(base * (1.0 - base) / (n + SHRINK))
-            p_safe = base - 1.28 * se
-            mix = e.get("mix", {}).get(k, "iddaa")
-            ok_flags, rk_flags = [], [_da_risk_code(k)]
-            if "+" in mix:
-                p_id = fp_id.get(k, p0)
-                gap = abs(p_id - p0)
-                if gap > 0.05:
-                    p_safe -= gap
-                    rk_flags.append("book_gap")
+            fp = e.get("pf") or fair(e["odds"])
+            fp_id = fair(e["odds"])
+            ext_set = set(e.get("ext", ()))
+            for k in SAFE_KEYS:
+                if k not in e["odds"] or k in ext_set or k not in fp:
+                    continue
+                raw = e["odds"][k]
+                odd = raw[0] if isinstance(raw, list) else raw
+                op = raw[1] if isinstance(raw, list) and len(raw) > 1 else odd
+                if not (1.15 <= odd <= 2.30):
+                    continue
+                p0 = fp[k]
+                p, n = estimate(table, k, p0)
+                if n < 60:
+                    continue
+                drift = (odd - op) / op if op else 0.0
+                if drift > 0.05:
+                    continue  # oran yükselmiş: piyasa bu seçime karşı hareket ediyor -> ele
+                se = sqrt(p * (1.0 - p) / (n + SHRINK))
+                p_safe = p - 0.65 * se
+                mix = e.get("mix", {}).get(k, "iddaa")
+                ok_flags, rk_flags = [], [_da_risk_code(k)]
+                if "+" in mix:
+                    p_id = fp_id.get(k, p0)
+                    gap = abs(p_id - p0)
+                    if gap > 0.05:
+                        p_safe -= gap * 0.8
+                        rk_flags.append("book_gap")
+                    else:
+                        ok_flags.append("multi_book")
                 else:
-                    ok_flags.append("multi_book")
-            else:
-                p_safe -= 0.015
-                rk_flags.append("single_book")
-            if drift <= -0.02:
-                ok_flags.append("steam_ok")
-            elif drift > 0.02:
-                p_safe -= 0.025
-                rk_flags.append("drift_up")
-            else:
-                ok_flags.append("stable_odd")
-            if n >= 200:
-                ok_flags.append("deep_sample")
-            p_safe = max(0.01, min(0.95, p_safe))
-            if p_safe < 0.45:
-                continue
-            leg = {
-                "id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"],
-                "k": k, "pick": label(k), "odd": odd, "p": round(p, 4), "p0": round(p0, 4),
-                "bk": "iddaa", "mix": mix,
-                "da": {"ps": round(p_safe, 4), "n": n, "op": op, "dr": round(drift * 100, 1),
-                       "ok": ok_flags, "rk": rk_flags},
-            }
-            if e.get("mbs"):
-                leg["mbs"] = int(e["mbs"])
-            out.append(leg)
+                    p_safe -= 0.01
+                    rk_flags.append("single_book")
+                if drift <= -0.02:
+                    ok_flags.append("steam_ok")
+                elif drift > 0.02:
+                    p_safe -= 0.02
+                    rk_flags.append("drift_up")
+                else:
+                    ok_flags.append("stable_odd")
+                if n >= 200:
+                    ok_flags.append("deep_sample")
+                p_safe = max(0.01, min(0.95, p_safe))
+                if p < 0.52:
+                    continue
+                leg = {
+                    "id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"],
+                    "k": k, "pick": label(k), "odd": odd, "p": round(p, 4), "p0": round(p0, 4),
+                    "bk": "iddaa", "mix": mix,
+                    "da": {"ps": round(p_safe, 4), "n": n, "op": op, "dr": round(drift * 100, 1),
+                           "ok": ok_flags, "rk": rk_flags},
+                }
+                if e.get("mbs"):
+                    leg["mbs"] = int(e["mbs"])
+                out.append(leg)
+        if len({x["id"] for x in out}) >= 12:
+            break
     return out
 
 
@@ -568,18 +585,19 @@ def safe_coupons(events, table, now, slot, count=SAFE_COUNT, used=()):
                 mo = x["odd"]
     pool.sort(key=lambda c: -c["da"]["ps"])
 
-    def bucket(xs, a=18, b=18, c=14):
-        return ([x for x in xs if x["odd"] < 1.45][:a]
-                + [x for x in xs if 1.45 <= x["odd"] < 1.85][:b]
-                + [x for x in xs if x["odd"] >= 1.85][:c])
+    def bucket(xs, a=18, b=18, c=18, d=14):
+        return ([x for x in xs if x["odd"] < 1.40][:a]
+                + [x for x in xs if 1.40 <= x["odd"] < 1.56][:b]
+                + [x for x in xs if 1.56 <= x["odd"] < 1.85][:c]
+                + [x for x in xs if x["odd"] >= 1.85][:d])
 
     out, used = [], set(used)
     for _ in range(count):
         avail = [x for x in pool if x["id"] not in used]
         avail2 = [x for x in avail if (x.get("mbs") or 3) <= 2]
-        cur2 = bucket(avail2, 22, 22, 16)
+        cur2 = bucket(avail2, 16, 18, 22, 16)
         seen3, cur3 = set(), []
-        for x in bucket(avail2, 10, 10, 8) + bucket(avail, 14, 14, 10):
+        for x in bucket(avail2, 10, 10, 10, 8) + bucket(avail, 12, 12, 10, 8):
             key = (x["id"], x["k"])
             if key not in seen3:
                 seen3.add(key)
