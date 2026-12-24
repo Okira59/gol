@@ -404,7 +404,7 @@ function renderKupon() {
   renderSkorKupon();
   renderGunlukKupon();
   if (!KUPON) { el.innerHTML = `<p class="note">Kupon verisi yükleniyor...</p>`; return; }
-  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c) && c.kind !== "gunluk2");
+  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c) && c.kind !== "gunluk2" && c.kind !== "guvenli");
   const now = Date.now() / 1000;
   const active = all.filter((c) => c.status === "bekliyor" && Math.max(...c.legs.map((l) => l.ts)) + 2.5 * 3600 > now);
   const done = all.filter((c) => c.status === "kazandı");

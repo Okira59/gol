@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Güvenli Kuponlar (2.5–5) · Şeytanın Avukatı</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#0b1324;--bdr:#334155;--mut:#94a3b8;--fg:#e2e8f0;--g:#22c55e;--b:#3b82f6;--y:#f59e0b;--r:#fb7185}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;overflow-x:hidden;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px 36px}
+header{position:sticky;top:0;z-index:5;background:rgba(15,23,42,.95);backdrop-filter:blur(8px);border-bottom:1px solid #1e293b;padding:10px 12px}
+.hd-in{max-width:760px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.logo{width:34px;height:34px;border-radius:9px;background:#1e293b;border:1.5px solid var(--y);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;color:var(--y);flex-shrink:0}
+.bt{min-width:0}
+.bt h1{margin:0;font-size:15.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt .sub{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.lang{display:flex;background:#1e293b;border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.lang button{background:none;border:0;color:var(--mut);padding:5px 7px;font-size:11.5px;font-weight:700;cursor:pointer}
+.lang button.on{background:var(--y);color:#1f1300}
+.ref{background:#1e293b;border:1px solid var(--bdr);color:var(--fg);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:9px 8px;text-align:center}
+.kpi b{display:block;font-size:18px;line-height:1.2;color:var(--fg)}
+.kpi span{font-size:11px;color:var(--mut)}
+.info{background:var(--card);border:1px solid rgba(245,158,11,.4);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12px;color:var(--mut)}
+.info b{color:var(--fg)}
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tabs button{flex:1;background:var(--card);border:1px solid var(--bdr);color:var(--fg);border-radius:10px;padding:8px 6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--y);border-color:var(--y);color:#1f1300}
+.mbs-bar{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mbs-bar span{font-size:11.5px;color:var(--mut)}
+.pill{background:var(--card);border:1px solid var(--bdr);color:var(--mut);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer}
+.pill.on{background:#1d4ed8;border-color:#3b82f6;color:#eff6ff}
+.cp{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:12px;margin-top:10px}
+.cp.top{border-color:var(--y);box-shadow:0 0 0 1px rgba(245,158,11,.25) inset}
+.cp.win{border-color:rgba(34,197,94,.55)}
+.cp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px solid var(--bdr)}
+.cp-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{display:inline-block;border-radius:7px;padding:2px 7px;font-size:11.5px;font-weight:700;background:#334155;color:var(--fg)}
+.badge.st-wait{background:#1e3a5f;color:#93c5fd}
+.badge.st-win{background:#14532d;color:#86efac}
+.badge.st-lose{background:#7f1d1d;color:#fecaca}
+.cp-r{display:flex;align-items:baseline;gap:10px}
+.odd-big{font-size:18px;font-weight:800;color:var(--y)}
+.prob-big{font-size:12.5px;font-weight:700;color:#86efac}
+.risk-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card2);border:1px solid #293548;border-radius:9px;padding:7px 10px;margin-top:8px;font-size:11.5px}
+.risk-strip .ok{color:#86efac;font-weight:700}.risk-strip .bad{color:var(--r);font-weight:700}
+.leg{padding:10px 0;border-bottom:1px solid #293548}
+.leg:last-child{border-bottom:0;padding-bottom:2px}
+.leg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.leg-l{min-width:0;flex:1}
+.leg-m{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.leg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:3px;font-size:11.5px;color:var(--mut)}
+.mbs{display:inline-block;border-radius:5px;padding:1px 5px;font-size:10.5px;font-weight:700}
+.mbs-1{background:#14532d;color:#86efac}
+.mbs-2{background:#1e3a8a;color:#93c5fd}
+.mbs-3{background:#713f12;color:#fde68a}
+.leg-r{text-align:right;flex-shrink:0}
+.pick{display:inline-block;background:var(--card2);border:1px solid var(--bdr);border-radius:7px;padding:2px 7px;font-size:12px;font-weight:700;color:var(--fg)}
+.leg-odd{font-size:13.5px;font-weight:800;color:var(--y);margin-left:5px}
+.leg-sub{font-size:11px;color:var(--mut);margin-top:3px}
+.da-box{margin-top:7px;background:#161e2e;border-left:3px solid var(--y);border-radius:0 8px 8px 0;padding:7px 9px;font-size:11.5px}
+.da-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.chip{display:inline-block;border-radius:5px;padding:1px 6px;font-size:10.5px;font-weight:600}
+.chip.ok{background:#14532d;color:#86efac}
+.chip.warn{background:#451a03;color:#fcd34d}
+.da-txt{color:#cbd5e1;line-height:1.4}
+.da-txt b{color:#fcd34d}
+.ok{color:var(--g);font-weight:700}.no{color:var(--r);font-weight:700}
+.empty{background:var(--card);border:1px dashed var(--bdr);border-radius:14px;padding:22px 14px;text-align:center;color:var(--mut);margin-top:12px;font-size:13px}
+.foot{margin-top:18px;padding-top:12px;border-top:1px solid #1e293b;text-align:center;font-size:11.5px;color:var(--mut)}
+.day-h{margin:14px 0 4px;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd-in">
+    <div class="brand">
+      <div class="logo">2.5-5</div>
+      <div class="bt">
+        <h1 id="t-title">Güvenli Kuponlar</h1>
+        <div class="sub" id="t-upd">Yükleniyor…</div>
+      </div>
+    </div>
+    <div class="act">
+      <div class="lang" role="group" aria-label="Language">
+        <button data-l="tr">TR</button>
+        <button data-l="en">EN</button>
+        <button data-l="de">DE</button>
+      </div>
+      <button class="ref" id="btn-ref" title="Refresh">↻</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="kpis">
+    <div class="kpi"><b id="k-act">-</b><span id="l-act">8 Saatlik Kupon</span></div>
+    <div class="kpi"><b id="k-top">-</b><span id="l-top">Güvenli Aday</span></div>
+    <div class="kpi"><b id="k-win">-</b><span id="l-win">Kazanan (30g)</span></div>
+  </div>
+
+  <div class="info" id="t-info"></div>
+
+  <div class="tabs">
+    <button data-v="active" class="on" id="tab-active">8 Saatlik Kuponlar</button>
+    <button data-v="top" id="tab-top">En Güvenli Maçlar</button>
+    <button data-v="won" id="tab-won">Kazananlar</button>
+  </div>
+
+  <div class="mbs-bar">
+    <span id="l-mbs">MBS Filtresi:</span>
+    <button class="pill on" data-m="all" id="m-all">Hepsi</button>
+    <button class="pill" data-m="12" id="m-12">MBS 1–2</button>
+    <button class="pill" data-m="3" id="m-3">MBS 3</button>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="foot" id="t-disc"></div>
+</main>
+
+<script>
+const I18N = {
+  tr: {
+    title: "Güvenli Kuponlar (2.5–5)",
+    loading: "Veriler yükleniyor…",
+    updated: "Güncelleme",
+    act: "8 Saatlik Kupon",
+    top: "Güvenli Aday",
+    win: "Kazanan (30g)",
+    info: "<b>Şeytanın Avukatı Modu:</b> Her <b>8 saatte bir</b> (TR 00 / 08 / 16) kalan iddaa maçlarından <b>2.50 – 5.00</b> oranlı <b>1–2 kupon</b> üretir. Yalnızca düşük varyanslı marketler, geniş geçmiş örneklem, oran hareketi ve alt güven sınırı (<b>p_safe</b>) kullanılır; her maçın yatma riski açıkça gösterilir.",
+    tAct: "8 Saatlik Kuponlar",
+    tTop: "En Güvenli Maçlar",
+    tWon: "Kazananlar",
+    mbsLbl: "MBS Filtresi:",
+    mAll: "Hepsi",
+    m12: "MBS 1–2",
+    m3: "MBS 3",
+    cp: "Kupon",
+    matches: "Maç",
+    safeP: "Alt Güven",
+    failR: "Yatma Riski",
+    stWait: "Bekliyor",
+    stWin: "Kazandı",
+    stLose: "Kaybetti",
+    daTitle: "Şeytanın Avukatı:",
+    sample: "geçmiş maç",
+    openOdd: "Açılış",
+    emptyAct: "Bu 8 saatlik dilimde risk filtresini geçen 2.50–5.00 kupon bulunamadı. Yeni dilimde otomatik güncellenir.",
+    emptyTop: "Şu an Şeytanın Avukatı filtresini geçen yaklaşan iddaa maçı bulunamadı.",
+    emptyWon: "Henüz sonuçlanmış kazanan güvenli kupon yok.",
+    disc: "İstatistiksel risk analizidir; en düşük riskli maçların bile yatma ihtimali vardır, kesin kazanç garantisi vermez.",
+    err: "Veri alınamadı. İnternet bağlantınızı kontrol edip yenileyin.",
+    loc: "tr-TR",
+    ok: {
+      multi_book: "Bet365/WH teyitli",
+      steam_ok: "Oran düştü (piyasa destekli)",
+      stable_odd: "Oran sabit",
+      deep_sample: "Geniş geçmiş örneklem"
+    },
+    warn: {
+      single_book: "Tek kaynak (Bet365/WH yok)",
+      book_gap: "Bahisçiler arası oran farkı",
+      drift_up: "Oran hafif yükseldi"
+    },
+    rk: {
+      fav: "Favori takımın rotasyon, erken kırmızı kart veya verimsiz bitiricilikle puan kaybetme riski.",
+      under: "İlk 15–20 dakikada gelecek erken gol maçı açıp tempoyu ve gol sayısını beklenmedik biçimde yükseltebilir.",
+      over: "İki takımın temkinli/kilitli oyunu veya kaleci performansı gol barajının altında kalmasına yol açabilir.",
+      ht_over: "İlk yarıda düşük tempo, sakatlık/duraksama veya temkinli başlangıç 0-0 devreyi getirebilir.",
+      ht_under: "İlk yarıda erken penaltı veya karşılıklı hızlı goller 2+ İY golüne taşıyabilir.",
+      btts_y: "Takımlardan birinin hücumda tıkanması veya tek taraflı oyun KG Var'ı yatırabilir.",
+      btts_n: "Maç sonu konsantrasyon kaybı veya duran top golü iki tarafın da skor bulmasına yol açabilir."
+    }
+  },
+  en: {
+    title: "Safe Coupons (2.5–5)",
+    loading: "Loading data…",
+    updated: "Updated",
+    act: "8h Coupons",
+    top: "Safe Picks",
+    win: "Won (30d)",
+    info: "<b>Devil's Advocate Mode:</b> Every <b>8 hours</b> (00 / 08 / 16 TR), builds <b>1–2 coupons</b> (total odds <b>2.50 – 5.00</b>) from iddaa matches using conservative lower-bound probabilities (<b>p_safe</b>), odds-drift filtering, and bookmaker consensus — exposing how each pick can fail.",
+    tAct: "8h Coupons",
+    tTop: "Safest Matches",
+    tWon: "Won",
+    mbsLbl: "MBS Filter:",
+    mAll: "All",
+    m12: "MBS 1–2",
+    m3: "MBS 3",
+    cp: "Coupon",
+    matches: "Legs",
+    safeP: "Safe Prob",
+    failR: "Fail Risk",
+    stWait: "Pending",
+    stWin: "Won",
+    stLose: "Lost",
+    daTitle: "Devil's Advocate:",
+    sample: "past matches",
+    openOdd: "Open",
+    emptyAct: "No 2.50–5.00 coupons passed the strict risk filter in this 8-hour window.",
+    emptyTop: "No upcoming matches passed the Devil's Advocate filter right now.",
+    emptyWon: "No won safe coupons recorded yet.",
+    disc: "Statistical risk analysis only; even high-probability picks carry real failure risk and no guarantees.",
+    err: "Failed to load data. Check your connection and refresh.",
+    loc: "en-GB",
+    ok: {
+      multi_book: "Bet365/WH confirmed",
+      steam_ok: "Odds dropped (market steam)",
+      stable_odd: "Stable odds",
+      deep_sample: "Large historical sample"
+    },
+    warn: {
+      single_book: "Single source (no Bet365/WH)",
+      book_gap: "Bookmaker disagreement",
+      drift_up: "Odds drifted slightly up"
+    },
+    rk: {
+      fav: "Favorite rotation, early red card, or poor finishing can cause dropped points.",
+      under: "An early goal in the first 15–20 minutes can open the game and push goals above the line.",
+      over: "Cautious tactics or strong goalkeeping can keep total goals below the threshold.",
+      ht_over: "Slow first-half tempo or stoppages can produce a 0-0 halftime score.",
+      ht_under: "An early penalty or quick counter-goals can push first-half goals to 2+.",
+      btts_y: "One side failing to convert or a one-sided match breaks BTTS Yes.",
+      btts_n: "A late set-piece or lapse in concentration can allow both teams to score."
+    }
+  },
+  de: {
+    title: "Sichere Scheine (2.5–5)",
+    loading: "Daten werden geladen…",
+    updated: "Aktualisiert",
+    act: "8h-Scheine",
+    top: "Sichere Tipps",
+    win: "Gewonnen (30T)",
+    info: "<b>Advocatus-Diaboli-Modus:</b> Alle <b>8 Stunden</b> (00 / 08 / 16 TR) entstehen <b>1–2 Scheine</b> (Quote <b>2.50 – 5.00</b>) mit konservativer Untergrenze (<b>p_safe</b>), Quoten-Drift-Check und Buchmacher-Abgleich – inklusive ehrlicher Risikoanalyse pro Spiel.",
+    tAct: "8h-Scheine",
+    tTop: "Sicherste Spiele",
+    tWon: "Gewonnen",
+    mbsLbl: "MBS-Filter:",
+    mAll: "Alle",
+    m12: "MBS 1–2",
+    m3: "MBS 3",
+    cp: "Schein",
+    matches: "Spiele",
+    safeP: "Konserv. %",
+    failR: "Ausfallrisiko",
+    stWait: "Offen",
+    stWin: "Gewonnen",
+    stLose: "Verloren",
+    daTitle: "Advocatus Diaboli:",
+    sample: "Hist. Spiele",
+    openOdd: "Start",
+    emptyAct: "In diesem 8-Stunden-Fenster erfüllte kein Schein den strengen Risikofilter.",
+    emptyTop: "Derzeit keine anstehenden Spiele im Risikofilter.",
+    emptyWon: "Noch keine gewonnenen Scheine vorhanden.",
+    disc: "Nur statistische Risikoanalyse; auch sichere Tipps können verlieren – keine Gewinngarantie.",
+    err: "Daten konnten nicht geladen werden. Verbindung prüfen und aktualisieren.",
+    loc: "de-DE",
+    ok: {
+      multi_book: "Bet365/WH bestätigt",
+      steam_ok: "Quote gefallen (Markt stützt)",
+      stable_odd: "Stabile Quote",
+      deep_sample: "Große Stichprobe"
+    },
+    warn: {
+      single_book: "Einzelquelle (ohne Bet365/WH)",
+      book_gap: "Buchmacher-Abweichung",
+      drift_up: "Quote leicht gestiegen"
+    },
+    rk: {
+      fav: "Rotation, frühe Rote Karte oder schwache Chancenverwertung können den Favoriten stoppen.",
+      under: "Ein frühes Tor in den ersten 15–20 Minuten kann das Spiel öffnen und viele Tore auslösen.",
+      over: "Vorsichtige Taktik oder starke Torhüter können die Toranzahl niedrig halten.",
+      ht_over: "Geringes Anfangstempo kann zu einem 0:0 zur Pause führen.",
+      ht_under: "Ein früher Elfmeter oder schnelle Konter können 2+ Halbzeittore bringen.",
+      btts_y: "Ein einseitiges Spiel oder schwacher Abschluss verhindert Tore auf beiden Seiten.",
+      btts_n: "Ein Standard oder später Konzentrationsfehler ermöglicht beiden Teams ein Tor."
+    }
+  }
+};
+
+function trPick(pick, lang) {
+  if (!pick || lang === "tr") return pick || "";
+  if (lang === "en") {
+    return pick.replace(/^MS /, "FT ").replace(/^İY\/MS /, "HT/FT ").replace(/^İY /, "HT ")
+      .replace(/KG Var/, "BTTS Yes").replace(/KG Yok/, "BTTS No")
+      .replace(/ Üst$/, " Over").replace(/ Alt$/, " Under");
+  }
+  return pick.replace(/^MS /, "ES ").replace(/^İY\/MS /, "HZ/ES ").replace(/^İY /, "HZ ")
+    .replace(/KG Var/, "Beide treffen: Ja").replace(/KG Yok/, "Beide treffen: Nein")
+    .replace(/ Üst$/, " Über").replace(/ Alt$/, " Unter");
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const qs = new URLSearchParams(location.search);
+let LANG = qs.get("lang") || localStorage.getItem("gv_lang") || "tr";
+if (!I18N[LANG]) LANG = "tr";
+let VIEW = qs.get("tab") || "active", MBSF = "all", DATA = null;
+
+function fmtT(ts) {
+  if (!ts) return "-";
+  return new Date(ts * 1000).toLocaleString(I18N[LANG].loc, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function fmtD(ts) {
+  return new Date(ts * 1000).toLocaleDateString(I18N[LANG].loc, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function applyLang() {
+  const t = I18N[LANG];
+  document.documentElement.lang = LANG;
+  document.title = t.title;
+  document.getElementById("t-title").textContent = t.title;
+  document.getElementById("l-act").textContent = t.act;
+  document.getElementById("l-top").textContent = t.top;
+  document.getElementById("l-win").textContent = t.win;
+  document.getElementById("t-info").innerHTML = t.info;
+  document.getElementById("tab-active").textContent = t.tAct;
+  document.getElementById("tab-top").textContent = t.tTop;
+  document.getElementById("tab-won").textContent = t.tWon;
+  document.getElementById("l-mbs").textContent = t.mbsLbl;
+  document.getElementById("m-all").textContent = t.mAll;
+  document.getElementById("m-12").textContent = t.m12;
+  document.getElementById("m-3").textContent = t.m3;
+  document.getElementById("t-disc").textContent = t.disc;
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.l === LANG));
+}
+
+function matchMbs(mbsArr) {
+  if (MBSF === "all") return true;
+  if (MBSF === "12") return mbsArr.every(m => (m || 3) <= 2);
+  return mbsArr.some(m => (m || 3) >= 3);
+}
+
+function renderLeg(l) {
+  const t = I18N[LANG];
+  const da = l.da || {};
+  const ps = da.ps != null ? da.ps : l.p;
+  const fail = ((1 - ps) * 100).toFixed(1);
+  const mbs = l.mbs ? `<span class="mbs mbs-${l.mbs}">MBS ${l.mbs}</span>` : "";
+  const res = l.r === true ? `<span class="ok">✓ ${esc(l.score || "")}</span>`
+            : l.r === false ? `<span class="no">✗ ${esc(l.score || "")}</span>`
+            : l.score ? esc(l.score) : "";
+  const driftTxt = da.op && da.op !== l.odd ? `${t.openOdd}: ${Number(da.op).toFixed(2)} → ${Number(l.odd).toFixed(2)}` : "";
+
+  const chips = [
+    ...(da.ok || []).map(k => `<span class="chip ok">✓ ${esc(t.ok[k] || k)}</span>`),
+    ...(da.rk || []).filter(k => t.warn[k]).map(k => `<span class="chip warn">⚠ ${esc(t.warn[k])}</span>`)
+  ].join("");
+  const rkCode = (da.rk || []).find(k => t.rk[k]);
+  const rkText = rkCode ? t.rk[rkCode] : "";
+
+  return `<div class="leg">
+    <div class="leg-top">
+      <div class="leg-l">
+        <div class="leg-m">${esc(l.h)} – ${esc(l.a)}</div>
+        <div class="leg-meta">${mbs}<span>${esc(l.lg)}</span><span>· ${fmtT(l.ts)}</span>${driftTxt ? `<span>· ${esc(driftTxt)}</span>` : ""}</div>
+      </div>
+      <div class="leg-r">
+        <div><span class="pick">${esc(trPick(l.pick, LANG))}</span><span class="leg-odd">${Number(l.odd).toFixed(2)}</span></div>
+        <div class="leg-sub">${t.safeP}: <b>%${(ps * 100).toFixed(1)}</b>${res ? " · " + res : ""}</div>
+      </div>
+    </div>
+    ${da.ps != null ? `<div class="da-box">
+      <div class="da-chips">${chips}${da.n ? `<span class="chip ok">${da.n} ${t.sample}</span>` : ""}</div>
+      <div class="da-txt"><b>${t.daTitle}</b> ${t.failR} <b>%${fail}</b>${rkText ? " — " + esc(rkText) : ""}</div>
+    </div>` : ""}
+  </div>`;
+}
+
+function renderCard(c, idx, isTop) {
+  const t = I18N[LANG];
+  const stCls = c.status === "kazandı" ? "st-win" : c.status === "kaybetti" ? "st-lose" : "st-wait";
+  const stTxt = c.status === "kazandı" ? t.stWin : c.status === "kaybetti" ? t.stLose : t.stWait;
+  const ps = c.p_safe != null ? c.p_safe : c.p;
+  const fail = ((1 - ps) * 100).toFixed(1);
+  return `<div class="cp ${isTop ? "top" : ""} ${c.status === "kazandı" ? "win" : ""}">
+    <div class="cp-h">
+      <div class="cp-l">
+        <span class="badge">${t.cp} #${idx + 1} · ${c.legs.length} ${t.matches}</span>
+        <span class="badge ${stCls}">${stTxt}</span>
+      </div>
+      <div class="cp-r">
+        <span class="prob-big">%${(ps * 100).toFixed(1)}</span>
+        <span class="odd-big">${Number(c.odd).toFixed(2)}</span>
+      </div>
+    </div>
+    <div class="risk-strip">
+      <span>${t.safeP}: <span class="ok">%${(ps * 100).toFixed(1)}</span></span>
+      <span>${t.failR}: <span class="bad">%${fail}</span></span>
+    </div>
+    ${(c.legs || []).map(renderLeg).join("")}
+  </div>`;
+}
+
+function render() {
+  applyLang();
+  const t = I18N[LANG];
+  const list = document.getElementById("list");
+  if (!DATA) {
+    document.getElementById("t-upd").textContent = t.loading;
+    return;
+  }
+  document.getElementById("t-upd").textContent = `${t.updated}: ${fmtT(DATA.updated)}`;
+  const all = (DATA.coupons || []).filter(c => c.kind === "guvenli" && c.legs && c.legs.length);
+  const now = Date.now() / 1000;
+  const active = all.filter(c => c.status === "bekliyor" && Math.max(...c.legs.map(l => l.ts)) + 2.5 * 3600 > now)
+                    .sort((a, b) => (b.p_safe || b.p) - (a.p_safe || a.p));
+  const won = all.filter(c => c.status === "kazandı").sort((a, b) => b.created - a.created);
+  const tops = (DATA.guvenli_top || []).filter(m => m.ts > now);
+
+  document.getElementById("k-act").textContent = active.length;
+  document.getElementById("k-top").textContent = tops.length;
+  document.getElementById("k-win").textContent = won.length;
+
+  if (VIEW === "top") {
+    const f = tops.filter(m => matchMbs([m.mbs]));
+    if (!f.length) { list.innerHTML = `<div class="empty">${t.emptyTop}</div>`; return; }
+    list.innerHTML = `<div class="cp">${f.map(renderLeg).join("")}</div>`;
+    return;
+  }
+
+  let items = (VIEW === "active" ? active : won).filter(c => matchMbs((c.legs || []).map(l => l.mbs)));
+  if (!items.length) {
+    list.innerHTML = `<div class="empty">${VIEW === "active" ? t.emptyAct : t.emptyWon}</div>`;
+    return;
+  }
+  if (VIEW === "active") {
+    list.innerHTML = items.map((c, i) => renderCard(c, i, i === 0)).join("");
+  } else {
+    const groups = new Map();
+    for (const c of items) {
+      const k = fmtD(c.created);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(c);
+    }
+    let h = "";
+    for (const [day, arr] of groups) {
+      h += `<div class="day-h">${esc(day)}</div>` + arr.map((c, i) => renderCard(c, i, false)).join("");
+    }
+    list.innerHTML = h;
+  }
+}
+
+async function loadData() {
+  const btn = document.getElementById("btn-ref");
+  btn.textContent = "…";
+  try {
+    const r = await fetch("../data/kuponlar.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    DATA = await r.json();
+    render();
+  } catch (e) {
+    document.getElementById("list").innerHTML = `<div class="empty">${I18N[LANG].err}</div>`;
+  } finally {
+    btn.textContent = "↻";
+  }
+}
+
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => {
+  LANG = b.dataset.l;
+  localStorage.setItem("gv_lang", LANG);
+  render();
+});
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  VIEW = b.dataset.v;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  render();
+});
+document.querySelectorAll(".mbs-bar .pill").forEach(b => b.onclick = () => {
+  MBSF = b.dataset.m;
+  document.querySelectorAll(".mbs-bar .pill").forEach(x => x.classList.toggle("on", x === b));
+  render();
+});
+document.getElementById("btn-ref").onclick = loadData;
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+applyLang();
+loadData();
+</script>
+</body>
+</html>

@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from collections import Counter
 from itertools import combinations
-from math import prod
+from math import prod, sqrt
 
 from regions import allowed, fs_allowed
 
@@ -53,6 +53,9 @@ HIGH_TOTAL = 10.0
 MIN_LEGS, MAX_LEGS, POOL = 2, 5, 14
 DAILY2_MIN_ODD, DAILY2_MAX_ODD = 2.50, 7.00  # Günlük 2 kupon: max 3 maçlık, 2.50-7.00 oran, sadece iddaa
 DAILY2_SIZES, DAILY2_COUNT = (2, 3), 2
+SAFE_MIN_ODD, SAFE_MAX_ODD = 2.50, 5.00      # Şeytanın Avukatı: 8 saatte bir 1-2 kupon, 2.50-5.00 oran
+SAFE_SIZES, SAFE_COUNT = (2, 3), 2
+SAFE_KEYS = {"1", "2", "o1.5", "o2.5", "u2.5", "u3.5", "u4.5", "io0.5", "iu1.5", "kgv", "kgy"}
 SCORE_SIZES = [4, 5, 6]
 DAILY_SET = [
     ("iyms", ["hf" + a + b for a in "102" for b in "102"], (1.30, 4.00), MIN_ODD),
@@ -65,7 +68,7 @@ DAILY_SET = [
     ("iyskor", None, (1.01, 50.0), MIN_ODD),
     ("yuksek", None, (2.40, 6.00), HIGH_TOTAL),
 ]
-KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3", "gunluk2"}
+KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3", "gunluk2", "guvenli"}
 SCORE_KINDS = ("iyskor", "skor", "skor3")
 BY_P = {"iykg", "iyskor", "iyms_s"}  # bu türlerde kupon maçları tutma olasılığına göre (yukarıdan aşağı) sıralanır
 IYKG = ("ikgv", "ikgy")
@@ -466,6 +469,154 @@ def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
     return out
 
 
+def _da_risk_code(k):
+    if k in ("1", "2"):
+        return "fav"
+    if k.startswith("u"):
+        return "under"
+    if k.startswith("o"):
+        return "over"
+    if k == "io0.5":
+        return "ht_over"
+    if k == "iu1.5":
+        return "ht_under"
+    if k == "kgv":
+        return "btts_y"
+    return "btts_n"
+
+
+def safe_candidates(events, table, now, t1=None):
+    """Şeytanın avukatı filtresi: sadece iddaa'nın düşük varyanslı marketleri, yüksek geçmiş örneklem,
+    oran hareketi (açılış->güncel) kontrolü, bahisçi uyumu ve muhafazakâr alt güven sınırı (p_safe)."""
+    t1 = t1 or (now + 24 * 3600)
+    out = []
+    for e in events:
+        if not (now + MIN_LEAD <= e["ts"] < t1):
+            continue
+        fp = e.get("pf") or fair(e["odds"])
+        fp_id = fair(e["odds"])
+        ext_set = set(e.get("ext", ()))
+        for k in SAFE_KEYS:
+            if k not in e["odds"] or k in ext_set or k not in fp:
+                continue
+            raw = e["odds"][k]
+            odd = raw[0] if isinstance(raw, list) else raw
+            op = raw[1] if isinstance(raw, list) and len(raw) > 1 else odd
+            if not (1.15 <= odd <= 2.60):
+                continue
+            p0 = fp[k]
+            p, n = estimate(table, k, p0)
+            if n < 60:
+                continue
+            drift = (odd - op) / op if op else 0.0
+            if drift > 0.06:
+                continue  # oran ciddi yükselmiş: piyasa bu seçime karşı hareket ediyor -> ele
+            base = min(p, p0)
+            se = sqrt(base * (1.0 - base) / (n + SHRINK))
+            p_safe = base - 1.28 * se
+            mix = e.get("mix", {}).get(k, "iddaa")
+            ok_flags, rk_flags = [], [_da_risk_code(k)]
+            if "+" in mix:
+                p_id = fp_id.get(k, p0)
+                gap = abs(p_id - p0)
+                if gap > 0.05:
+                    p_safe -= gap
+                    rk_flags.append("book_gap")
+                else:
+                    ok_flags.append("multi_book")
+            else:
+                p_safe -= 0.015
+                rk_flags.append("single_book")
+            if drift <= -0.02:
+                ok_flags.append("steam_ok")
+            elif drift > 0.02:
+                p_safe -= 0.025
+                rk_flags.append("drift_up")
+            else:
+                ok_flags.append("stable_odd")
+            if n >= 200:
+                ok_flags.append("deep_sample")
+            p_safe = max(0.01, min(0.95, p_safe))
+            if p_safe < 0.45:
+                continue
+            leg = {
+                "id": e["id"], "ts": e["ts"], "lg": e["lg"], "h": e["h"], "a": e["a"],
+                "k": k, "pick": label(k), "odd": odd, "p": round(p, 4), "p0": round(p0, 4),
+                "bk": "iddaa", "mix": mix,
+                "da": {"ps": round(p_safe, 4), "n": n, "op": op, "dr": round(drift * 100, 1),
+                       "ok": ok_flags, "rk": rk_flags},
+            }
+            if e.get("mbs"):
+                leg["mbs"] = int(e["mbs"])
+            out.append(leg)
+    return out
+
+
+def safe_coupons(events, table, now, slot, count=SAFE_COUNT, used=()):
+    """Her 8 saatlik dilimde 1-2 adet, 2 veya 3 maçlık, 2.50-5.00 oran aralığında,
+    muhafazakâr alt olasılığı (p_safe) en yüksek = yatma ihtimali en düşük iddaa kuponları."""
+    cands = safe_candidates(events, table, now)
+    by_m = {}
+    for x in cands:
+        by_m.setdefault(x["id"], []).append(x)
+    pool = []
+    for xs in by_m.values():
+        mo = 0
+        for x in sorted(xs, key=lambda c: (-c["da"]["ps"], -c["odd"])):
+            if x["odd"] > mo:
+                pool.append(x)
+                mo = x["odd"]
+    pool.sort(key=lambda c: -c["da"]["ps"])
+
+    def bucket(xs, a=18, b=18, c=14):
+        return ([x for x in xs if x["odd"] < 1.45][:a]
+                + [x for x in xs if 1.45 <= x["odd"] < 1.85][:b]
+                + [x for x in xs if x["odd"] >= 1.85][:c])
+
+    out, used = [], set(used)
+    for _ in range(count):
+        avail = [x for x in pool if x["id"] not in used]
+        avail2 = [x for x in avail if (x.get("mbs") or 3) <= 2]
+        cur2 = bucket(avail2, 22, 22, 16)
+        seen3, cur3 = set(), []
+        for x in bucket(avail2, 10, 10, 8) + bucket(avail, 14, 14, 10):
+            key = (x["id"], x["k"])
+            if key not in seen3:
+                seen3.add(key)
+                cur3.append(x)
+        best = None
+        for n, cur in ((2, cur2), (3, cur3)):
+            if n > len(cur):
+                continue
+            for legs in combinations(cur, n):
+                if len({l["id"] for l in legs}) < n:
+                    continue
+                if any((l.get("mbs") or 3) > n for l in legs):
+                    continue
+                odd = prod(l["odd"] for l in legs)
+                if not (SAFE_MIN_ODD <= odd <= SAFE_MAX_ODD):
+                    continue
+                ps = prod(l["da"]["ps"] for l in legs)
+                p = prod(l["p"] for l in legs)
+                if best is None or ps > best[0]:
+                    best = (ps, p, odd, legs)
+        if not best:
+            break
+        ps, p, odd, legs = best
+        used |= {l["id"] for l in legs}
+        out.append({"cid": f"guvenli-{now}-{len(out)}", "kind": "guvenli", "slot": slot, "created": now,
+                    "legs": sorted(legs, key=lambda l: l["ts"]), "odd": round(odd, 2),
+                    "p": float(f"{p:.3g}"), "p_safe": round(ps, 4), "status": "bekliyor"})
+    return out
+
+
+def safe_top(events, table, now, per=15):
+    """Şeytanın avukatı süzgecinden geçen en yüksek muhafazakâr olasılıklı yaklaşan iddaa maçları."""
+    cands = safe_candidates(events, table, now)
+    best = best_per_match(cands, lambda x: x["da"]["ps"])
+    return best[:per]
+
+
 def score_legs(events, now, t1):
     """Sadece iddaa'da '1. Yarı/Maç Sonucu Skorları' bahsi açık maçlar: her maç için
     iddaa seçenekleri arasından en olası İY skoru + 2. yarı skoru (MS = İY + 2. yarı)."""
@@ -811,7 +962,7 @@ def main():
     if force or state.get("last_slot") != slot:
         used, cnt = {}, Limits()
         for c in coupons:
-            if c["status"] == "bekliyor" and c["kind"] != "gunluk2":
+            if c["status"] == "bekliyor" and c["kind"] not in ("gunluk2", "guvenli"):
                 used.setdefault(c["kind"], set()).update(l["id"] for l in c["legs"])
                 cnt.add(l["id"] for l in c["legs"])
         made = daily_set(events, table, now, used=used, cnt=cnt)
@@ -826,6 +977,13 @@ def main():
         made_g2 = daily2_coupons(events, table, now, count=DAILY2_COUNT - done_today, used=used_g2)
         made += made_g2
         state["gunluk2_day"] = {"day": today_str, "n": done_today + len(made_g2)}
+    if force or state.get("guvenli_slot") != slot:
+        used_sf = {l["id"] for c in coupons if c["kind"] == "guvenli" and c["status"] == "bekliyor" for l in c["legs"]}
+        made_sf = safe_coupons(events, table, now, slot, count=SAFE_COUNT, used=used_sf)
+        made += made_sf
+        if made_sf:
+            state["guvenli_slot"] = slot
+    state["guvenli_top"] = safe_top(events, table, now)
     state["iyms_top"] = iyms_top(events, table, now)
     state["iykg_top"] = iykg_top(events, table, now)
     iykg_track(state, state["iykg_top"], results, now)
