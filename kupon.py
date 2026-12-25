@@ -918,9 +918,11 @@ def iykg10_coupons(top, now, slot, existing=()):
         avail = [x for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT and (x.get("mbs") or 3) <= n]
         if len(avail) < n:
             continue
-        rem_sizes = [s for s in plan[idx + 1:] if sum(1 for x in top if (x.get("mbs") or 3) <= s) >= s]
+        rem_sizes = [s for s in plan[idx + 1:]
+                     if sum(1 for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT and (x.get("mbs") or 3) <= s) >= s]
         future_max = max(rem_sizes, default=0)
-        rem_after = sum(max(0, IYKG10_MAX_REPEAT - cnt[x["id"]]) for x in top) - n
+        rem_after = sum(max(0, IYKG10_MAX_REPEAT - cnt[x["id"]]) for x in top
+                        if (x.get("mbs") or 3) <= future_max) - n if future_max else 0
         best = None
         for legs in combinations(avail, n):
             ids = {l["id"] for l in legs}
