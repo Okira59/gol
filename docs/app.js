@@ -555,7 +555,7 @@ function renderIykgKupon() {
   const usedCnt = {};
   for (const c of active) for (const l of c.legs) usedCnt[l.id] = (usedCnt[l.id] || 0) + 1;
   let h = `<p class="note">İlk Yarı Karşılıklı Gol Var en olası <b>10 maç</b> listesindeki maçların birbiriyle harmanlanmasıyla oluşturulan kuponlar.
-    Kuponlar <b>en az 1 maç, en fazla 4 maçlık</b> (Tekli, 2'li, 3'lü, 4'lü) kurulur; <b>aynı maç bekleyen kuponlarda en fazla 2 kez tekrar eder</b>.
+    Kuponlar <b>en az 1 maç, en fazla 4 maçlık</b> (Tekli, 2'li, 3'lü, 4'lü) ve <b>iddaa MBS kuralına uygun</b> (tekli kuponlarda MBS 1, 2'li kuponlarda MBS 1–2) kurulur; <b>aynı maç bekleyen kuponlarda en fazla 2 kez tekrar eder</b>.
     Kuponlar <b>tutma olasılığı en yüksekten düşüğe</b> doğru sıralanır. Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
   h += `<div class="cards">
     <div class="card"><div class="t">Hazır İY KG Var kuponu</div><div class="v">${active.length}</div><div class="s">1–4 maçlık harman</div></div>

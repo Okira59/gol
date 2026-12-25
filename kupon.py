@@ -895,7 +895,8 @@ def iykg_top(events, table, now, per=10):
 
 def iykg10_coupons(top, now, slot, existing=()):
     """İY KG Var en olası 10 maç listesinden 1-4 maçlık harmanlanmış kuponlar.
-    Aynı maç bekleyen kuponlarda en fazla IYKG10_MAX_REPEAT (2) kez yer alır;
+    MBS kuralına uyulur (n maçlık kuponda yalnızca MBS <= n maçlar kullanılır);
+    aynı maç bekleyen kuponlarda en fazla IYKG10_MAX_REPEAT (2) kez yer alır;
     kuponlar tutma olasılığı en yüksekten düşüğe sıralanır."""
     m = len(top)
     if not m:
@@ -914,10 +915,10 @@ def iykg10_coupons(top, now, slot, existing=()):
         plan.append(s)
     out = []
     for idx, n in enumerate(plan):
-        avail = [x for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT]
+        avail = [x for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT and (x.get("mbs") or 3) <= n]
         if len(avail) < n:
             continue
-        rem_sizes = plan[idx + 1:]
+        rem_sizes = [s for s in plan[idx + 1:] if sum(1 for x in top if (x.get("mbs") or 3) <= s) >= s]
         future_max = max(rem_sizes, default=0)
         rem_after = sum(max(0, IYKG10_MAX_REPEAT - cnt[x["id"]]) for x in top) - n
         best = None
@@ -926,7 +927,8 @@ def iykg10_coupons(top, now, slot, existing=()):
             if ids in sets:
                 continue
             if future_max and rem_after >= future_max:
-                left_avail = sum(1 for x in top if cnt[x["id"]] + (1 if x["id"] in ids else 0) < IYKG10_MAX_REPEAT)
+                left_avail = sum(1 for x in top if cnt[x["id"]] + (1 if x["id"] in ids else 0) < IYKG10_MAX_REPEAT
+                                 and (x.get("mbs") or 3) <= future_max)
                 if left_avail < future_max:
                     continue
             ov = max((len(ids & s) for s in sets), default=0)
