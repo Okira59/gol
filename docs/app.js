@@ -311,7 +311,7 @@ function renderSkor() {
 // ---------- kuponlar ----------
 let KUPON = null;
 const fmtT = (ts) => new Date(ts * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const KIND = { iyms: "İY/MS", skor: "İY + 2. yarı skoru", iyust: "İY 1.5 / 2.5 Üst", ust: "3.5 / 4.5 / 5.5 Üst", ust45: "4.5 / 5.5 Üst", iyms_s: "İY/MS sürpriz (1/X, 2/X, 1/2, 2/1)", ms: "Maç sonucu (MS)", iykg: "İY KG Var", iyskor: "İY skoru", skor3: "İY / 2. yarı / MS skoru", yuksek: "Yüksek oran", gunluk2: "Günlük kupon (2.5-7)",
+const KIND = { iyms: "İY/MS", skor: "İY + 2. yarı skoru", iyust: "İY 1.5 / 2.5 Üst", ust: "3.5 / 4.5 / 5.5 Üst", ust45: "4.5 / 5.5 Üst", iyms_s: "İY/MS sürpriz (1/X, 2/X, 1/2, 2/1)", ms: "Maç sonucu (MS)", iykg: "İY KG Var", iykg10: "İY KG Var (10 Maç)", iyskor: "İY skoru", skor3: "İY / 2. yarı / MS skoru", yuksek: "Yüksek oran", gunluk2: "Günlük kupon (2.5-7)",
   kisa: "4 saatlik (eski)", gunluk: "Günlük 5-6 maçlık (eski)", iyms_y: "İY/MS yüksek oran (eski)" };
 const SCORE_KINDS = ["iyskor", "skor", "skor3"]; // İY skoru ve MS skoru kuponları ayrı sekmede ("Skor Kuponları")
 const ORDER = ["iyms", "iyust", "ust", "ust45", "iyms_s", "ms", "iykg", "yuksek"];
@@ -380,12 +380,13 @@ function skor3Card(c) {
 }
 const mixNote = (m) => (m && m.includes("+") ? ` <span class="note" title="Olasılık bu bahisçilerin oranlarının karma ortalaması">(karma: ${esc(m.split("+").join(" + "))})</span>` : "");
 const isHigh = (k) => k === "yuksek" || k === "iyms_y" || k === "skor";
+const legTag = (n) => (n === 1 ? "Tekli (1 maç)" : `${n}'${n === 2 || n === 5 ? "li" : n === 6 ? "lı" : "lü"}`);
 function couponCard(c, top) {
   if (c.kind === "skor") return skorCard(c);
   if (c.kind === "skor3") return skor3Card(c);
   const st = { "kazandı": ["win", "pos", "TUTTU"], "kaybetti": ["lose", "neg", "YATTI"], "sonuçsuz": ["", "", "Sonuçsuz"] }[c.status] || ["", "", "Bekliyor"];
   let h = `<div class="cp ${st[0]} ${top ? "top" : ""}"><div class="cp-h">
-    <span class="tag ${isHigh(c.kind) ? "y" : ""}">${KIND[c.kind] || c.kind} · ${c.legs.length}'lü</span>
+    <span class="tag ${isHigh(c.kind) ? "y" : ""}">${KIND[c.kind] || c.kind} · ${legTag(c.legs.length)}</span>
     <span>Toplam oran <span class="big">${c.odd.toFixed(2)}</span></span>
     <span>Tutma olasılığı <span class="big" ${heat(c.p * 100, isHigh(c.kind) ? 15 : 35)}>%${f1(c.p * 100)}</span></span>
     <span class="note" style="margin:0">Hazırlandı: ${fmtT(c.created)}</span>
@@ -403,8 +404,9 @@ function renderKupon() {
   const el = $("#tab-kupon");
   renderSkorKupon();
   renderGunlukKupon();
+  renderIykgKupon();
   if (!KUPON) { el.innerHTML = `<p class="note">Kupon verisi yükleniyor...</p>`; return; }
-  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c) && c.kind !== "gunluk2" && c.kind !== "guvenli");
+  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && !isScore(c) && c.kind !== "gunluk2" && c.kind !== "guvenli" && c.kind !== "iykg10");
   const now = Date.now() / 1000;
   const active = all.filter((c) => c.status === "bekliyor" && Math.max(...c.legs.map((l) => l.ts)) + 2.5 * 3600 > now);
   const done = all.filter((c) => c.status === "kazandı");
@@ -536,6 +538,50 @@ function renderGunlukKupon() {
   }
   if (past.length) {
     h += `<h2>Tutan günlük kuponlar <span class="note">(son ${DAYS_KEEP} gün, en yeniden eskiye; güne tıklayınca açılır)</span></h2>` + couponDays(past);
+  }
+  el.innerHTML = h;
+}
+
+function renderIykgKupon() {
+  const el = $("#tab-iykgkupon");
+  if (!el) return;
+  if (!KUPON) { el.innerHTML = `<p class="note">Kupon verisi yükleniyor...</p>`; return; }
+  const all = (KUPON.coupons || []).filter((c) => c.legs && c.legs.length && c.kind === "iykg10");
+  const now = Date.now() / 1000;
+  const active = all.filter((c) => c.status === "bekliyor" && Math.max(...c.legs.map((l) => l.ts)) + 2.5 * 3600 > now);
+  const done = all.filter((c) => c.status === "kazandı");
+  const past = done.filter((c) => recent(wonAt(c))).sort((a, b) => wonAt(b) - wonAt(a));
+  const top = KUPON.iykg_top || [];
+  const usedCnt = {};
+  for (const c of active) for (const l of c.legs) usedCnt[l.id] = (usedCnt[l.id] || 0) + 1;
+  let h = `<p class="note">İlk Yarı Karşılıklı Gol Var en olası <b>10 maç</b> listesindeki maçların birbiriyle harmanlanmasıyla oluşturulan kuponlar.
+    Kuponlar <b>en az 1 maç, en fazla 4 maçlık</b> (Tekli, 2'li, 3'lü, 4'lü) kurulur; <b>aynı maç bekleyen kuponlarda en fazla 2 kez tekrar eder</b>.
+    Kuponlar <b>tutma olasılığı en yüksekten düşüğe</b> doğru sıralanır. Son güncelleme: ${fmtT(KUPON.updated)}</p>`;
+  h += `<div class="cards">
+    <div class="card"><div class="t">Hazır İY KG Var kuponu</div><div class="v">${active.length}</div><div class="s">1–4 maçlık harman</div></div>
+    <div class="card"><div class="t">Kaynak maç havuzu</div><div class="v">${top.length}</div><div class="s">aynı maç en fazla 2 kez</div></div>
+    <div class="card"><div class="t">Tutan İY KG Var kuponu</div><div class="v">${past.length}</div><div class="s">son ${DAYS_KEEP} gün</div></div>
+  </div>`;
+  const ready = active.slice().sort((a, b) => b.p - a.p);
+  if (ready.length) {
+    h += `<h2>Hazır İY KG Var kuponları <span class="note">(tutma olasılığı en yüksekten düşüğe)</span></h2>`;
+    ready.forEach((c, i) => (h += couponCard(c, i === 0)));
+  } else {
+    h += `<p class="note">Şu an bekleyen İY KG Var kuponu yok. Bültende İlk Yarı KG Var uygun maçlar olduğunda 1–4 maçlık kuponlar otomatik hazırlanır.</p>`;
+  }
+  if (top.length) {
+    h += `<h2>Kaynak 10 maç (İY KG Var) <span class="note">(tutma olasılığı en yüksekten düşüğe · bekleyen kuponlardaki kullanım sayısı)</span></h2>
+      <div class="scroll"><table><tr><th>#</th><th>Saat</th><th class="l">Lig</th><th class="l">Maç</th><th>Oran</th><th>Olasılık</th><th>Oranın ima ettiği</th><th>Kuponda</th></tr>`;
+    top.forEach((l, i) => {
+      const u = usedCnt[l.id] || 0;
+      const mbs = l.mbs ? ` <span class="tag" style="font-size:10px;padding:1px 5px">MBS ${l.mbs}</span>` : "";
+      h += `<tr><td>${i + 1}</td><td>${fmtT(l.ts)}</td><td class="l">${esc(l.lg)}</td><td class="l">${esc(l.h)} - ${esc(l.a)}${mbs}${l.bk && l.bk !== "iddaa" ? ` <span class="note">(${esc(l.bk)})</span>` : ""}</td>
+        <td>${l.odd.toFixed(2)}</td><td>%${f1(l.p * 100)}</td><td>%${f1(l.p0 * 100)}</td><td><b>${u} / 2</b></td></tr>`;
+    });
+    h += `</table></div>`;
+  }
+  if (past.length) {
+    h += `<h2>Tutan İY KG Var kuponları <span class="note">(son ${DAYS_KEEP} gün, en yeniden eskiye; güne tıklayınca açılır)</span></h2>` + couponDays(past);
   }
   el.innerHTML = h;
 }
