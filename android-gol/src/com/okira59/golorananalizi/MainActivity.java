@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
     private final Map<String, TextView> rowLabels = new LinkedHashMap<>();
     private final Map<String, View> rowIndicators = new LinkedHashMap<>();
     private OnBackInvokedCallback backCallback;
+    private String lastFailedUrl = null;
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(
@@ -277,7 +278,17 @@ public class MainActivity extends Activity {
         refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (webView != null) webView.reload();
+                if (webView == null) return;
+                String cur = webView.getUrl();
+                if (lastFailedUrl != null) {
+                    String retry = lastFailedUrl;
+                    lastFailedUrl = null;
+                    webView.loadUrl(retry);
+                } else if (cur == null || cur.startsWith("data:") || "about:blank".equals(cur)) {
+                    webView.loadUrl(targetUrlForCurrentKey());
+                } else {
+                    webView.reload();
+                }
             }
         });
         bar.addView(refreshBtn, new LinearLayout.LayoutParams(dp(44), dp(48)));
@@ -432,6 +443,7 @@ public class MainActivity extends Activity {
 
     private void selectItem(NavItem item) {
         currentKey = item.key;
+        lastFailedUrl = null;
         updateActiveHighlight();
         closeDrawer();
 
@@ -449,6 +461,15 @@ public class MainActivity extends Activity {
             onMainPanel = true;
             webView.loadUrl(BASE_URL + "#" + item.key);
         }
+    }
+
+    private String targetUrlForCurrentKey() {
+        for (NavItem it : EXTRA_PANELS) {
+            if (it.key.equals(currentKey) && it.externalUrl != null) {
+                return it.externalUrl;
+            }
+        }
+        return BASE_URL + "#" + currentKey;
     }
 
     private boolean isMainTabKey(String key) {
@@ -599,6 +620,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+                    lastFailedUrl = null;
+                }
                 syncStateFromUrl(url);
                 if (isMainPanelUrl(url)) {
                     // Hide duplicate horizontal tab bar & external back link inside WebView
@@ -618,6 +642,18 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (req != null && req.isForMainFrame()) {
+                    Uri reqUri = req.getUrl();
+                    String reqUrl = reqUri != null ? reqUri.toString() : null;
+                    String retryUrl = (reqUrl != null && reqUrl.startsWith("https://"))
+                        ? reqUrl
+                        : targetUrlForCurrentKey();
+                    lastFailedUrl = retryUrl;
+                    String safeRetryUrl = retryUrl
+                        .replace("\\", "\\\\")
+                        .replace("'", "\\'")
+                        .replace("\"", "&quot;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;");
                     String html = "<!doctype html><html><head><meta charset='utf-8'>"
                         + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                         + "<style>body{margin:0;background:#0f172a;color:#e2e8f0;font:15px/1.5 system-ui,sans-serif;"
@@ -626,7 +662,7 @@ public class MainActivity extends Activity {
                         + "button{background:#4ade80;color:#052e16;border:0;border-radius:10px;padding:10px 22px;font-weight:700;font-size:15px}</style>"
                         + "</head><body><h2>Gol &amp; Oran Analizi</h2>"
                         + "<p>Bağlantı kurulamadı.<br>İnternet bağlantınızı kontrol edip tekrar deneyin.</p>"
-                        + "<button onclick=\"location.href='" + BASE_URL + "#" + currentKey + "'\">Tekrar Dene</button></body></html>";
+                        + "<button onclick=\"location.href='" + safeRetryUrl + "'\">Tekrar Dene</button></body></html>";
                     view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
                 }
             }
