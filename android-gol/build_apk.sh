@@ -8,7 +8,11 @@ PLATFORM="$SDK/platforms/android-36/android.jar"
 BUILD="$DIR/build"
 OUT="${1:-$DIR/GolOranAnalizi.apk}"
 KS="${KEYSTORE_PATH:-$HOME/.android/gol-oran-analizi.jks}"
-KS_PASS="${KEYSTORE_PASS:-golorananalizi2026}"
+if [ -z "${KEYSTORE_PASS:-}" ]; then
+  echo "Error: KEYSTORE_PASS environment variable must be set." >&2
+  exit 1
+fi
+KS_PASS="$KEYSTORE_PASS"
 KEY_ALIAS="${KEY_ALIAS:-goloran}"
 
 rm -rf "$BUILD"
