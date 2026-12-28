@@ -451,6 +451,42 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean isMainTabKey(String key) {
+        if (key == null) return false;
+        for (NavItem it : MAIN_TABS) {
+            if (it.key.equals(key)) return true;
+        }
+        return false;
+    }
+
+    private void syncStateFromUrl(String url) {
+        if (url == null || url.startsWith("data:") || "about:blank".equals(url)) return;
+        if (isMainPanelUrl(url)) {
+            onMainPanel = true;
+            String frag = Uri.parse(url).getFragment();
+            if (isMainTabKey(frag)) {
+                currentKey = frag;
+            } else if (!isMainTabKey(currentKey)) {
+                currentKey = "ozet";
+            }
+            updateActiveHighlight();
+            return;
+        }
+        Uri u = Uri.parse(url);
+        if ("okira59.github.io".equals(u.getHost())) {
+            String path = u.getPath();
+            if (path != null && path.startsWith("/gol/guvenli")) {
+                onMainPanel = false;
+                currentKey = "ext_guvenli";
+                updateActiveHighlight();
+            } else if (path != null && path.startsWith("/gol/gunluk")) {
+                onMainPanel = false;
+                currentKey = "ext_gunluk";
+                updateActiveHighlight();
+            }
+        }
+    }
+
     private boolean isMainPanelUrl(String url) {
         if (url == null) return false;
         Uri u = Uri.parse(url);
@@ -563,8 +599,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                syncStateFromUrl(url);
                 if (isMainPanelUrl(url)) {
-                    onMainPanel = true;
                     // Hide duplicate horizontal tab bar & external back link inside WebView
                     // since all windows are accessible via the top-left app menu.
                     String cssJs = "(function(){"
