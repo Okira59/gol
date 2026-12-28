@@ -102,6 +102,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(15,23,42,.95);backdrop-fi
 
   <div class="tabs">
     <button data-v="active" class="on" id="tab-active">Bugün / Aktif</button>
+    <button data-v="o34" id="tab-o34">3–4 Oran</button>
     <button data-v="won" id="tab-won">Kazananlar</button>
     <button data-v="all" id="tab-all">Tümü</button>
   </div>
@@ -132,7 +133,9 @@ const I18N = {
     win: "Kazanan (30g)",
     avg: "Ort. Oran",
     info: "Her gün (TR saatine göre) kalan <b>iddaa</b> maçlarından en fazla <b>2 kupon</b>, <b>2 veya 3 maçlık</b>, toplam oranı <b>2.50 – 7.00</b> arası en yüksek olasılıklı seçimler üretilir. 2 maçlık kuponlarda yalnızca <b>MBS 1–2</b>, 3 maçlık kuponlarda <b>MBS 1–2–3</b> kullanılır.",
-    tAct: "Bugün / Aktif",
+    info34: "<b>3.00 – 4.00 Oran Sekmesi:</b> Her gün en fazla <b>1–2 kupon</b>, en çok <b>1, 2 veya 3 maçlık</b> (1 maçlıkta sadece <b>MBS 1</b>, 2 maçlıkta <b>MBS 1–2</b>, 3 maçlıkta <b>MBS 1–2–3</b>) en yüksek tutma olasılıklı <b>iddaa</b> seçimleri.",
+    tAct: "Aktif (2.5–7)",
+    t34: "3–4 Oran",
     tWon: "Kazananlar",
     tAll: "Tümü",
     mbsLbl: "MBS Filtresi:",
@@ -147,6 +150,7 @@ const I18N = {
     stWin: "Kazandı",
     stLose: "Kaybetti",
     emptyAct: "Şu an bekleyen günlük kupon yok. Günün kalan iddaa maçlarında şartları sağlayan kombinasyon oluşunca otomatik eklenir.",
+    empty34: "Şu an bekleyen 3.00–4.00 oranlı günlük kupon yok. Şartları sağlayan 1–3 maçlık iddaa kombinasyonu oluşunca otomatik eklenir.",
     emptyWon: "Henüz sonuçlanmış kazanan günlük kupon yok.",
     emptyAll: "Filtreye uyan kupon bulunamadı.",
     apk: "⬇ Android APK İndir",
@@ -162,7 +166,9 @@ const I18N = {
     win: "Won (30d)",
     avg: "Avg. Odd",
     info: "Up to <b>2 daily coupons</b> (2 or 3 legs, total odds <b>2.50 – 7.00</b>) built exclusively from <b>iddaa</b> odds with highest estimated probability. 2-leg coupons use <b>MBS 1–2</b> matches only; 3-leg coupons allow <b>MBS 1–2–3</b>.",
-    tAct: "Today / Active",
+    info34: "<b>3.00 – 4.00 Odds Tab:</b> Up to <b>1–2 daily coupons</b> with <b>1, 2 or 3 legs max</b> (1-leg: <b>MBS 1</b> only, 2-leg: <b>MBS 1–2</b>, 3-leg: <b>MBS 1–2–3</b>) built from highest-probability <b>iddaa</b> picks.",
+    tAct: "Active (2.5–7)",
+    t34: "3–4 Odds",
     tWon: "Won",
     tAll: "All",
     mbsLbl: "MBS Filter:",
@@ -177,6 +183,7 @@ const I18N = {
     stWin: "Won",
     stLose: "Lost",
     emptyAct: "No active daily coupons right now. New coupons are generated automatically when matching iddaa fixtures are available.",
+    empty34: "No active 3.00–4.00 odds coupons right now. New 1–3 leg coupons appear automatically when matching iddaa fixtures are available.",
     emptyWon: "No won daily coupons recorded yet.",
     emptyAll: "No coupons match the selected filter.",
     apk: "⬇ Download Android APK",
@@ -192,7 +199,9 @@ const I18N = {
     win: "Gewonnen (30T)",
     avg: "Ø Quote",
     info: "Täglich bis zu <b>2 Tippscheine</b> (2 oder 3 Spiele, Gesamtquote <b>2.50 – 7.00</b>) ausschließlich aus <b>iddaa</b>-Quoten mit höchster Wahrscheinlichkeit. 2er-Scheine nutzen nur <b>MBS 1–2</b>, 3er-Scheine <b>MBS 1–2–3</b>.",
-    tAct: "Heute / Aktiv",
+    info34: "<b>Quote 3.00 – 4.00:</b> Täglich <b>1–2 Scheine</b> mit maximal <b>1, 2 oder 3 Spielen</b> (1er: nur <b>MBS 1</b>, 2er: <b>MBS 1–2</b>, 3er: <b>MBS 1–2–3</b>) aus den sichersten <b>iddaa</b>-Tipps.",
+    tAct: "Aktiv (2.5–7)",
+    t34: "3–4 Quote",
     tWon: "Gewonnen",
     tAll: "Alle",
     mbsLbl: "MBS-Filter:",
@@ -207,6 +216,7 @@ const I18N = {
     stWin: "Gewonnen",
     stLose: "Verloren",
     emptyAct: "Derzeit keine aktiven Tagesscheine. Neue Scheine werden automatisch erstellt, sobald passende Spiele verfügbar sind.",
+    empty34: "Derzeit keine aktiven 3.00–4.00-Scheine. Neue 1–3-Spiele-Scheine folgen automatisch bei passenden Spielen.",
     emptyWon: "Noch keine gewonnenen Tagesscheine vorhanden.",
     emptyAll: "Keine Scheine für diesen Filter gefunden.",
     apk: "⬇ Android APK herunterladen",
@@ -221,6 +231,7 @@ function trPick(pick, lang) {
   if (lang === "en") {
     return pick
       .replace(/^MS /, "FT ")
+      .replace(/^ÇŞ /, "DC ")
       .replace(/^İY\/MS /, "HT/FT ")
       .replace(/^İY /, "HT ")
       .replace(/KG Var/, "BTTS Yes")
@@ -230,6 +241,7 @@ function trPick(pick, lang) {
   }
   return pick
     .replace(/^MS /, "ES ")
+    .replace(/^ÇŞ /, "DC ")
     .replace(/^İY\/MS /, "HZ/ES ")
     .replace(/^İY /, "HZ ")
     .replace(/KG Var/, "Beide treffen: Ja")
@@ -263,10 +275,12 @@ function applyLang() {
   document.getElementById("l-act").textContent = t.act;
   document.getElementById("l-win").textContent = t.win;
   document.getElementById("l-odd").textContent = t.avg;
-  document.getElementById("t-info").innerHTML = t.info;
+  document.getElementById("t-info").innerHTML = VIEW === "o34" ? t.info34 : t.info;
   document.getElementById("tab-active").textContent = t.tAct;
+  document.getElementById("tab-o34").textContent = t.t34;
   document.getElementById("tab-won").textContent = t.tWon;
   document.getElementById("tab-all").textContent = t.tAll;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x.dataset.v === VIEW));
   document.getElementById("l-mbs").textContent = t.mbsLbl;
   document.getElementById("m-all").textContent = t.mAll;
   document.getElementById("m-12").textContent = t.m12;
@@ -327,28 +341,45 @@ function render() {
     return;
   }
   document.getElementById("t-upd").textContent = `${t.updated}: ${fmtT(DATA.updated)}`;
-  const all = (DATA.coupons || []).filter(c => c.kind === "gunluk2" && c.legs && c.legs.length);
+  const is34 = VIEW === "o34";
+  const all = (DATA.coupons || []).filter(c => (c.kind === "gunluk2" || c.kind === "gunluk34") && c.legs && c.legs.length);
+  const all2 = all.filter(c => c.kind === "gunluk2");
+  const all34 = all.filter(c => c.kind === "gunluk34");
   const now = Date.now() / 1000;
-  const active = all.filter(c => c.status === "bekliyor" && Math.max(...c.legs.map(l => l.ts)) + 2.5 * 3600 > now)
-                    .sort((a, b) => b.p - a.p);
-  const won = all.filter(c => c.status === "kazandı").sort((a, b) => b.created - a.created);
+  const isAct = c => c.status === "bekliyor" && Math.max(...c.legs.map(l => l.ts)) + 2.5 * 3600 > now;
+  const active = (is34 ? all34 : all2).filter(isAct).sort((a, b) => b.p - a.p);
+  const won = (is34 ? all34 : all).filter(c => c.status === "kazandı").sort((a, b) => b.created - a.created);
   const avgOdd = won.length ? won.reduce((s, c) => s + (c.odd || 0), 0) / won.length : null;
 
   document.getElementById("k-act").textContent = active.length;
   document.getElementById("k-win").textContent = won.length;
   document.getElementById("k-odd").textContent = avgOdd ? avgOdd.toFixed(2) : "-";
 
-  let items = VIEW === "active" ? active : VIEW === "won" ? won : [...active, ...won];
+  let items = VIEW === "active" ? active : VIEW === "o34" ? [...active, ...won] : VIEW === "won" ? won : [...all.filter(isAct).sort((a, b) => b.p - a.p), ...won];
   items = items.filter(matchMbsFilter);
 
   if (!items.length) {
-    const msg = VIEW === "active" ? t.emptyAct : VIEW === "won" ? t.emptyWon : t.emptyAll;
+    const msg = VIEW === "active" ? t.emptyAct : VIEW === "o34" ? t.empty34 : VIEW === "won" ? t.emptyWon : t.emptyAll;
     list.innerHTML = `<div class="empty">${msg}</div>`;
     return;
   }
 
-  if (VIEW === "active") {
-    list.innerHTML = items.map((c, i) => renderCard(c, i, i === 0)).join("");
+  if (VIEW === "active" || VIEW === "o34") {
+    const actList = items.filter(isAct);
+    const doneList = items.filter(c => !isAct(c));
+    let h = actList.map((c, i) => renderCard(c, i, i === 0)).join("");
+    if (doneList.length) {
+      const groups = new Map();
+      for (const c of doneList) {
+        const k = fmtD(c.created);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(c);
+      }
+      for (const [day, arr] of groups) {
+        h += `<div class="day-h">${esc(day)}</div>` + arr.map((c, i) => renderCard(c, i, false)).join("");
+      }
+    }
+    list.innerHTML = h;
   } else {
     const groups = new Map();
     for (const c of items) {

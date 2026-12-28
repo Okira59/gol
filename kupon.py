@@ -53,12 +53,11 @@ HIGH_TOTAL = 10.0
 MIN_LEGS, MAX_LEGS, POOL = 2, 5, 14
 DAILY2_MIN_ODD, DAILY2_MAX_ODD = 2.50, 7.00  # Günlük 2 kupon: max 3 maçlık, 2.50-7.00 oran, sadece iddaa
 DAILY2_SIZES, DAILY2_COUNT = (2, 3), 2
+DAILY34_MIN_ODD, DAILY34_MAX_ODD = 3.00, 4.00  # Günlük 3-4 oran: 1-2 kupon, 1-2-3 maç, MBS uyumlu, sadece iddaa
+DAILY34_SIZES, DAILY34_COUNT = (1, 2, 3), 2
 SAFE_MIN_ODD, SAFE_MAX_ODD = 2.50, 5.00      # Şeytanın Avukatı: 8 saatte bir 1-2 kupon, 2.50-5.00 oran
 SAFE_SIZES, SAFE_COUNT = (2, 3), 2
 SAFE_KEYS = {"1", "2", "dc1x", "dc12", "dcx2", "o1.5", "o2.5", "u2.5", "u3.5", "u4.5", "io0.5", "iu1.5", "kgv", "kgy"}
-IYKG10_MAX_REPEAT = 2  # İY KG Var 10 maç havuzundan kurulan kuponlarda aynı maç en fazla 2 kez tekrar eder
-IYKG10_SIZES = (1, 1, 2, 2, 4, 4, 3, 3)        # 10 maç x 2 = 20 bacak (1-4 maçlık her boyuttan 2 kupon)
-IYKG10_SMALL_SIZES = (1, 2, 3, 4, 1, 2, 3, 4)  # daha az maç varsa önce her boyuttan 1 kupon
 SCORE_SIZES = [4, 5, 6]
 DAILY_SET = [
     ("iyms", ["hf" + a + b for a in "102" for b in "102"], (1.30, 4.00), MIN_ODD),
@@ -71,9 +70,9 @@ DAILY_SET = [
     ("iyskor", None, (1.01, 50.0), MIN_ODD),
     ("yuksek", None, (2.40, 6.00), HIGH_TOTAL),
 ]
-KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3", "gunluk2", "guvenli", "iykg10"}
+KINDS = {k for k, *_ in DAILY_SET} | {"skor", "skor3", "gunluk2", "gunluk34", "guvenli"}
 SCORE_KINDS = ("iyskor", "skor", "skor3")
-BY_P = {"iykg", "iykg10", "iyskor", "iyms_s"}  # bu türlerde kupon maçları tutma olasılığına göre (yukarıdan aşağı) sıralanır
+BY_P = {"iykg", "iyskor", "iyms_s"}  # bu türlerde kupon maçları tutma olasılığına göre (yukarıdan aşağı) sıralanır
 IYKG = ("ikgv", "ikgy")
 SURPRISE = ("hf10", "hf20", "hf12", "hf21")
 KEEP_DAYS = 30
@@ -479,6 +478,73 @@ def daily2_coupons(events, table, now, t1=None, count=DAILY2_COUNT, used=()):
         p, odd, legs = best
         used |= {l["id"] for l in legs}
         out.append({"cid": f"gunluk2-{now}-{len(out)}", "kind": "gunluk2", "created": now,
+                    "legs": sorted(legs, key=lambda l: l["ts"]), "odd": round(odd, 2),
+                    "p": float(f"{p:.3g}"), "status": "bekliyor"})
+    return out
+
+
+def daily34_coupons(events, table, now, t1=None, count=DAILY34_COUNT, used=()):
+    """Her gün 1-2 adet, 1-2-3 maçlık, toplam oranı 3.00-4.00 arasında, yalnızca iddaa oranlarından
+    oluşan en yüksek tutma olasılıklı kuponlar.
+    MBS kuralı: 1 maçlıkta sadece MBS 1, 2 maçlıkta MBS 1-2, 3 maçlıkta MBS 1-2-3."""
+    horizons = [t1] if t1 else [day_end(now), now + 36 * 3600]
+    cands = []
+    for lim in horizons:
+        cands = [x for x in candidates(events, table, now + MIN_LEAD, lim, 1.15, 4.00, min_n=40)
+                 if x["bk"] == "iddaa" and (x["p"] >= MIN_LEG_P or (3.00 <= x["odd"] <= 4.00 and x["p"] >= 0.24))]
+        if len({x["id"] for x in cands}) >= 4:
+            break
+    by_m = {}
+    for x in cands:
+        by_m.setdefault(x["id"], []).append(x)
+    pool = []
+    for xs in by_m.values():
+        mo = 0
+        for x in sorted(xs, key=lambda c: (-c["p"], -c["odd"])):
+            if x["odd"] > mo:
+                pool.append(x)
+                mo = x["odd"]
+    pool.sort(key=lambda c: -c["p"])
+
+    def bucket(xs, a=18, b=18, c=18, d=14):
+        return ([x for x in xs if x["odd"] < 1.50][:a]
+                + [x for x in xs if 1.50 <= x["odd"] < 1.85][:b]
+                + [x for x in xs if 1.85 <= x["odd"] < 2.50][:c]
+                + [x for x in xs if x["odd"] >= 2.50][:d])
+
+    out, used = [], set(used)
+    for _ in range(count):
+        avail = [x for x in pool if x["id"] not in used]
+        avail1 = [x for x in avail if (x.get("mbs") or 3) == 1 and DAILY34_MIN_ODD <= x["odd"] <= DAILY34_MAX_ODD]
+        avail2 = [x for x in avail if (x.get("mbs") or 3) <= 2]
+        cur1 = avail1[:20]
+        cur2 = bucket(avail2, 16, 20, 20, 16)
+        seen3, cur3 = set(), []
+        for x in bucket(avail2, 10, 10, 10, 8) + bucket(avail, 12, 12, 10, 8):
+            key = (x["id"], x["k"])
+            if key not in seen3:
+                seen3.add(key)
+                cur3.append(x)
+        best = None
+        for n, cur in ((1, cur1), (2, cur2), (3, cur3)):
+            if n > len(cur):
+                continue
+            for legs in combinations(cur, n):
+                if len({l["id"] for l in legs}) < n:
+                    continue
+                if any((l.get("mbs") or 3) > n for l in legs):
+                    continue
+                odd = prod(l["odd"] for l in legs)
+                if not (DAILY34_MIN_ODD <= odd <= DAILY34_MAX_ODD):
+                    continue
+                p = prod(l["p"] for l in legs)
+                if best is None or p > best[0]:
+                    best = (p, odd, legs)
+        if not best:
+            break
+        p, odd, legs = best
+        used |= {l["id"] for l in legs}
+        out.append({"cid": f"gunluk34-{now}-{len(out)}", "kind": "gunluk34", "created": now,
                     "legs": sorted(legs, key=lambda l: l["ts"]), "odd": round(odd, 2),
                     "p": float(f"{p:.3g}"), "status": "bekliyor"})
     return out
@@ -893,59 +959,6 @@ def iykg_top(events, table, now, per=10):
     return sorted(c, key=lambda x: -x["p"])[:per]
 
 
-def iykg10_coupons(top, now, slot, existing=()):
-    """İY KG Var en olası 10 maç listesinden 1-4 maçlık harmanlanmış kuponlar.
-    MBS kuralına uyulur (n maçlık kuponda yalnızca MBS <= n maçlar kullanılır);
-    aynı maç bekleyen kuponlarda en fazla IYKG10_MAX_REPEAT (2) kez yer alır;
-    kuponlar tutma olasılığı en yüksekten düşüğe sıralanır."""
-    m = len(top)
-    if not m:
-        return []
-    cnt = Counter(l["id"] for c in existing for l in c["legs"])
-    sets = [{l["id"] for l in c["legs"]} for c in existing]
-    have_sizes = Counter(len(c["legs"]) for c in existing)
-    base = IYKG10_SIZES if m >= 8 else IYKG10_SMALL_SIZES
-    plan = []
-    for s in base:
-        if s > m:
-            continue
-        if have_sizes[s] > 0:
-            have_sizes[s] -= 1
-            continue
-        plan.append(s)
-    out = []
-    for idx, n in enumerate(plan):
-        avail = [x for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT and (x.get("mbs") or 3) <= n]
-        if len(avail) < n:
-            continue
-        rem_sizes = sorted({s for s in plan[idx + 1:]
-                            if sum(1 for x in top if cnt[x["id"]] < IYKG10_MAX_REPEAT and (x.get("mbs") or 3) <= s) >= s})
-        best = None
-        for legs in combinations(avail, n):
-            ids = {l["id"] for l in legs}
-            if ids in sets:
-                continue
-            lost = sum(1 for s in rem_sizes
-                       if sum(1 for x in top if cnt[x["id"]] + (1 if x["id"] in ids else 0) < IYKG10_MAX_REPEAT
-                              and (x.get("mbs") or 3) <= s) < s)
-            ov = max((len(ids & s) for s in sets), default=0)
-            p = prod(l["p"] for l in legs)
-            key = (lost, 0 if ov <= 1 else ov, -p)
-            if best is None or key < best[0]:
-                best = (key, p, prod(l["odd"] for l in legs), legs)
-        if not best:
-            continue
-        _, p, odd, legs = best
-        for l in legs:
-            cnt[l["id"]] += 1
-        sets.append({l["id"] for l in legs})
-        out.append({"cid": f"iykg10-{now}-{len(out)}", "kind": "iykg10", "slot": slot, "created": now,
-                    "legs": sorted(legs, key=lambda l: -l["p"]), "odd": round(odd, 2),
-                    "p": float(f"{p:.3g}"), "status": "bekliyor"})
-    out.sort(key=lambda c: -c["p"])
-    return out
-
-
 def settle(coupons, results):
     for cp in coupons:
         if cp["kind"] == "skor3":
@@ -1036,7 +1049,7 @@ def main():
     if force or state.get("last_slot") != slot:
         used, cnt = {}, Limits()
         for c in coupons:
-            if c["status"] == "bekliyor" and c["kind"] not in ("gunluk2", "guvenli", "iykg10"):
+            if c["status"] == "bekliyor" and c["kind"] not in ("gunluk2", "gunluk34", "guvenli"):
                 used.setdefault(c["kind"], set()).update(l["id"] for l in c["legs"])
                 cnt.add(l["id"] for l in c["legs"])
         made = daily_set(events, table, now, used=used, cnt=cnt)
@@ -1051,6 +1064,13 @@ def main():
         made_g2 = daily2_coupons(events, table, now, count=DAILY2_COUNT - done_today, used=used_g2)
         made += made_g2
         state["gunluk2_day"] = {"day": today_str, "n": done_today + len(made_g2)}
+    g34_info = state.get("gunluk34_day") or {}
+    done34 = 0 if (force or g34_info.get("day") != today_str) else g34_info.get("n", 0)
+    if done34 < DAILY34_COUNT:
+        used_g34 = {l["id"] for c in coupons if c["kind"] == "gunluk34" and c["status"] == "bekliyor" for l in c["legs"]}
+        made_g34 = daily34_coupons(events, table, now, count=DAILY34_COUNT - done34, used=used_g34)
+        made += made_g34
+        state["gunluk34_day"] = {"day": today_str, "n": done34 + len(made_g34)}
     if force or state.get("guvenli_slot") != slot:
         used_sf = {l["id"] for c in coupons if c["kind"] == "guvenli" and c["status"] == "bekliyor" for l in c["legs"]}
         made_sf = safe_coupons(events, table, now, slot, count=SAFE_COUNT, used=used_sf)
@@ -1061,13 +1081,6 @@ def main():
     state["iyms_top"] = iyms_top(events, table, now)
     state["iykg_top"] = iykg_top(events, table, now)
     iykg_track(state, state["iykg_top"], results, now)
-    pending_iykg10 = [c for c in coupons if c["kind"] == "iykg10" and c["status"] == "bekliyor"
-                      and c.get("legs") and max(l["ts"] for l in c["legs"]) + 2.5 * 3600 > now]
-    if force or state.get("iykg10_slot") != slot or not pending_iykg10:
-        made_iykg10 = iykg10_coupons(state["iykg_top"], now, slot, existing=pending_iykg10)
-        made += made_iykg10
-        if made_iykg10:
-            state["iykg10_slot"] = slot
     coupons += made
 
     cutoff = now - KEEP_DAYS * 86400
