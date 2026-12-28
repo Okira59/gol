@@ -34,7 +34,10 @@ javac --release 11 \
   "$BUILD/gen/com/okira59/golorananalizi/R.java"
 
 # 3. Convert to DEX
-mapfile -d '' CLASS_FILES < <(find "$BUILD/classes" -name '*.class' -print0)
+CLASS_FILES=()
+while IFS= read -r -d '' f; do
+  CLASS_FILES+=("$f")
+done < <(find "$BUILD/classes" -name '*.class' -print0)
 "$BT/d8" --release --min-api 24 \
   --lib "$PLATFORM" \
   --output "$BUILD/dex" \
