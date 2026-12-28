@@ -34,10 +34,11 @@ javac --release 11 \
   "$BUILD/gen/com/okira59/golorananalizi/R.java"
 
 # 3. Convert to DEX
+mapfile -d '' CLASS_FILES < <(find "$BUILD/classes" -name '*.class' -print0)
 "$BT/d8" --release --min-api 24 \
   --lib "$PLATFORM" \
   --output "$BUILD/dex" \
-  $(find "$BUILD/classes" -name '*.class')
+  "${CLASS_FILES[@]}"
 
 # 4. Pack classes.dex into APK
 (cd "$BUILD/dex" && zip -q -u "$BUILD/unaligned.apk" classes.dex)
